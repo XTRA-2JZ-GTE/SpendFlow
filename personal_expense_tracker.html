@@ -1,0 +1,2929 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SpendFlow — Personal Expense & Inflow Tracker</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(156, 163, 175, 0.4); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(156, 163, 175, 0.7); }
+        input[type="month"]::-webkit-calendar-picker-indicator,
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.75;
+        }
+        .dark input[type="month"]::-webkit-calendar-picker-indicator,
+        .dark input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(1);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- TOP HEADER & GLOBAL MONTH NAVIGATOR        -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Sync Status -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white shadow-sm shadow-brand-500/30">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-none">SpendFlow</h1>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block" id="syncDot"></span>
+                        <span id="syncText">Connecting...</span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Global Month Navigator -->
+            <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700 order-3 lg:order-2 w-full lg:w-auto justify-between lg:justify-center">
+                <button id="prevMonthBtn" type="button" title="Previous Month"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-all active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/>
+                    </svg>
+                    <span>Prev</span>
+                </button>
+
+                <input type="month" id="globalMonthInput" aria-label="Select Month and Year"
+                    class="text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500 cursor-pointer">
+
+                <button id="nextMonthBtn" type="button" title="Next Month"
+                    class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-all active:scale-95">
+                    <span>Next</span>
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/>
+                    </svg>
+                </button>
+
+                <button id="todayMonthBtn" type="button" title="Jump to Current Month"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-600 dark:text-brand-400 hover:bg-brand-50 dark:hover:bg-brand-500/10 transition-colors">
+                    Today
+                </button>
+            </div>
+
+            <!-- Header Utility Actions -->
+            <div class="flex items-center gap-2 order-2 lg:order-3">
+                <button id="openManageCategoriesBtn" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-all active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/>
+                    </svg>
+                    <span class="hidden sm:inline">Categories</span>
+                </button>
+
+                <button id="openBackupModalBtn" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-all active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75"/>
+                    </svg>
+                    <span class="hidden sm:inline">Backup</span>
+                </button>
+
+                <button id="exportCsvBtn" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-all active:scale-95">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/>
+                    </svg>
+                    <span class="hidden sm:inline">Export CSV</span>
+                </button>
+
+                <!-- Signed-In User Controls (Shown when Self-Hosted with Google Sign-In) -->
+                <div id="userAuthControls" class="hidden items-center gap-1.5 pl-1 border-l border-slate-200 dark:border-slate-700">
+                    <span id="userEmailBadge" class="hidden md:inline text-[11px] font-medium text-slate-500 dark:text-slate-400 max-w-[140px] truncate"></span>
+                    <button id="signOutBtn" type="button" title="Sign Out"
+                        class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-rose-50 dark:hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 text-slate-600 dark:text-slate-300 text-xs font-medium border border-slate-200 dark:border-slate-700 transition-all active:scale-95">
+                        Sign Out
+                    </button>
+                </div>
+
+                <button id="themeToggleBtn" type="button" aria-label="Toggle Dark Mode"
+                    class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all active:scale-95">
+                    <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z"/>
+                    </svg>
+                    <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- MAIN CONTENT                               -->
+    <!-- ========================================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- ====================================== -->
+        <!-- TOP-LEVEL VIEW SWITCHER                -->
+        <!-- ====================================== -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+                <button id="tabMonthlyDashboard" type="button"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all">
+                    Monthly Dashboard
+                </button>
+                <button id="tabYearlyOverview" type="button"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-all">
+                    Yearly Overview
+                </button>
+            </div>
+        </div>
+
+        <!-- ====================================== -->
+        <!-- VIEW 1: MONTHLY DASHBOARD              -->
+        <!-- ====================================== -->
+        <div id="monthlyDashboardView" class="space-y-6">
+
+        <!-- ====================================== -->
+        <!-- 1. OVERVIEW METRIC CARDS               -->
+        <!-- ====================================== -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Month Expense -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Month Expense</span>
+                    <span class="w-7 h-7 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/>
+                        </svg>
+                    </span>
+                </div>
+                <p id="metricMonthExpense" class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-2">HK$0.00</p>
+                <p id="metricExpenseCount" class="text-xs text-slate-400 mt-1">0 receipts · 0 items</p>
+            </div>
+
+            <!-- Total Received (Inflows) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Total Received (Inflows)</span>
+                    <span class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+                        </svg>
+                    </span>
+                </div>
+                <p id="metricMonthReceived" class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-2">HK$0.00</p>
+                <p id="metricInflowCount" class="text-xs text-slate-400 mt-1">0 payments received</p>
+            </div>
+
+            <!-- Net Cash Flow -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Net Cash Flow</span>
+                    <span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"/>
+                        </svg>
+                    </span>
+                </div>
+                <p id="metricNetCashFlow" class="text-2xl font-bold tracking-tight mt-2">HK$0.00</p>
+                <p class="text-xs text-slate-400 mt-1">Received − Expense</p>
+            </div>
+
+            <!-- Credit Card (7649) Tally (Clickable -> Reconciliation Modal) -->
+            <button id="openCC7649ModalBtn" type="button"
+                class="text-left bg-amber-50/70 dark:bg-amber-500/10 hover:bg-amber-50 dark:hover:bg-amber-500/15 rounded-2xl p-5 border border-amber-200/80 dark:border-amber-500/30 shadow-sm transition-all group">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-amber-800 dark:text-amber-300">Credit Card (7649) Tally</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-200/70 dark:bg-amber-500/25 text-amber-900 dark:text-amber-200 group-hover:translate-x-0.5 transition-transform">
+                        Reconcile &rarr;
+                    </span>
+                </div>
+                <p id="metricCC7649Tally" class="text-2xl font-bold tracking-tight text-amber-900 dark:text-amber-200 mt-2">HK$0.00</p>
+                <p id="metricCC7649Sub" class="text-xs text-amber-700/80 dark:text-amber-300/80 mt-1">Charges: HK$0 · Paid: HK$0</p>
+            </button>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 2. AVAILABLE FUNDS / END BALANCE PANEL -->
+        <!-- ====================================== -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base font-semibold">Available Funds & End Balance (<span id="balancesMonthLabel">Month</span>)</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Saved per month. Payments Received are tracked in a separate inflow log and do not auto-overwrite these manual balances.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer select-none bg-slate-100 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <input type="checkbox" id="subtractExpenseToggle" checked class="rounded border-slate-300 text-brand-600 focus:ring-brand-500">
+                    <span>Subtract Total Month Expense from End Balance</span>
+                </label>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                <div>
+                    <label for="inputBankBalance" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Bank Account Balance (HKD)</label>
+                    <input type="number" id="inputBankBalance" step="0.01" placeholder="0.00"
+                        class="balance-input w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label for="inputFixedDeposit" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">Fixed Deposit (HKD)</label>
+                    <input type="number" id="inputFixedDeposit" step="0.01" placeholder="0.00"
+                        class="balance-input w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label for="inputRewardCash" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">HSBC RewardCash (HKD)</label>
+                    <input type="number" id="inputRewardCash" step="0.01" placeholder="0.00"
+                        class="balance-input w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div class="rounded-xl p-3.5 bg-brand-600 text-white shadow-md shadow-brand-500/20">
+                    <span class="text-[11px] font-medium text-brand-100 uppercase tracking-wider">End Balance (Available)</span>
+                    <p id="dispEndBalance" class="text-xl font-bold tracking-tight mt-0.5">HK$0.00</p>
+                    <p id="dispEndBalanceFormula" class="text-[10px] text-brand-100/90 mt-0.5">Bank + FD + RC − Expense</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 3. DUAL-MODE ENTRY FORM & ANALYTICS    -->
+        <!-- ====================================== -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Dual-Mode Entry Form (7 cols) -->
+            <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <!-- Mode Tabs -->
+                <div class="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+                    <button id="tabBtnExpense" type="button"
+                        class="flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-white dark:bg-slate-900 transition-colors">
+                        Record Expense
+                    </button>
+                    <button id="tabBtnInflow" type="button"
+                        class="flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors">
+                        Payment Received (Inflow)
+                    </button>
+                </div>
+
+                <!-- TAB 1: RECORD EXPENSE -->
+                <div id="panelExpenseForm" class="p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 id="expenseFormHeading" class="text-sm font-semibold text-slate-800 dark:text-slate-100">New Expense Receipt</h3>
+                        <button id="cancelEditExpenseBtn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
+                            Cancel Edit
+                        </button>
+                    </div>
+
+                    <form id="expenseForm" class="space-y-4">
+                        <input type="hidden" id="editingReceiptId" value="">
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label for="receiptDate" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Date</label>
+                                <input type="date" id="receiptDate" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            </div>
+                            <div>
+                                <label for="receiptVendor" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Vendor / Shop</label>
+                                <input type="text" id="receiptVendor" list="vendorSuggestions" required placeholder="e.g., Apple Store, Wellcome, Amazon..."
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <datalist id="vendorSuggestions"></datalist>
+                            </div>
+                            <div>
+                                <label for="receiptPayment" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Payment Method</label>
+                                <select id="receiptPayment" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option value="Credit Card (7649)" selected>Credit Card (7649)</option>
+                                    <option value="Credit Card (0007)">Credit Card (0007)</option>
+                                    <option value="Octopus">Octopus</option>
+                                    <option value="FPS / Bank Transfer">FPS / Bank Transfer</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Debit Card">Debit Card</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="receiptCurrency" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Currency</label>
+                                <select id="receiptCurrency" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option value="HKD" selected>HKD</option>
+                                    <option value="USD">USD</option>
+                                    <option value="JPY">JPY</option>
+                                    <option value="GBP">GBP</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="CNY">CNY</option>
+                                    <option value="AUD">AUD</option>
+                                    <option value="CAD">CAD</option>
+                                    <option value="SGD">SGD</option>
+                                    <option value="TWD">TWD</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Foreign Currency Implied Exchange Rate Helper -->
+                        <div id="fxHelperBox" class="hidden rounded-xl p-3.5 bg-brand-50/70 dark:bg-brand-500/10 border border-brand-200/80 dark:border-brand-500/25 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-[11px] font-semibold text-brand-800 dark:text-brand-300 uppercase tracking-wider">Implied Exchange Rate Helper</span>
+                                <span class="text-[11px] text-brand-600 dark:text-brand-400">Converted HKD ÷ Listed Price</span>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                <div>
+                                    <label for="fxConvertedHkd" class="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Converted HKD</label>
+                                    <input type="number" id="fxConvertedHkd" step="0.01" placeholder="e.g. 100"
+                                        class="w-full rounded-lg border border-brand-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                                <div>
+                                    <label for="fxListedForeign" class="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Listed Price (<span class="fx-curr-lbl">USD</span>)</label>
+                                    <input type="number" id="fxListedForeign" step="0.01" placeholder="e.g. 12.5"
+                                        class="w-full rounded-lg border border-brand-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                                <div>
+                                    <label for="fxExchangeRate" class="block text-[11px] font-semibold text-brand-800 dark:text-brand-300 mb-1">Rate (HKD / <span class="fx-curr-lbl">USD</span>)</label>
+                                    <input type="number" id="fxExchangeRate" step="0.000001" min="0.000001" value="1"
+                                        class="w-full rounded-lg border border-brand-300 dark:border-brand-500/50 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-bold text-brand-700 dark:text-brand-300 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Line Items -->
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Line Items</span>
+                                <button id="addLineItemBtn" type="button"
+                                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-brand-600 dark:text-brand-400 transition-colors">
+                                    + Add Item
+                                </button>
+                            </div>
+                            <div id="lineItemsContainer" class="space-y-2"></div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                                Tip: Enter negative amounts (e.g. <code class="px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-semibold">-700</code>) for trade-ins, refunds, or discounts to deduct from the total.
+                            </p>
+                        </div>
+
+                        <!-- Notes -->
+                        <div>
+                            <label for="receiptNotes" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notes (Optional)</label>
+                            <input type="text" id="receiptNotes" maxlength="160" placeholder="Order ref, warranty note, etc."
+                                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+
+                        <!-- Total & Submit -->
+                        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+                            <div>
+                                <span class="text-[11px] text-slate-500 dark:text-slate-400">Net Receipt Total</span>
+                                <div class="flex items-baseline gap-2">
+                                    <span id="receiptTotalHkd" class="text-xl font-bold">HK$0.00</span>
+                                    <span id="receiptTotalForeign" class="hidden text-xs text-slate-400"></span>
+                                </div>
+                            </div>
+                            <button type="submit" id="saveExpenseBtn"
+                                class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold shadow-sm shadow-brand-500/25 transition-all active:scale-95">
+                                Save Expense
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- TAB 2: PAYMENT RECEIVED (SEPARATE INFLOW LOG) -->
+                <div id="panelInflowForm" class="hidden p-5 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 id="inflowFormHeading" class="text-sm font-semibold text-emerald-700 dark:text-emerald-400">Record Payment Received</h3>
+                        <button id="cancelEditInflowBtn" type="button" class="hidden text-xs font-medium text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
+                            Cancel Edit
+                        </button>
+                    </div>
+
+                    <form id="inflowForm" class="space-y-4">
+                        <input type="hidden" id="editingInflowId" value="">
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <div>
+                                <label for="inflowDate" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Date</label>
+                                <input type="date" id="inflowDate" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label for="inflowPayer" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Payer / Source</label>
+                                <input type="text" id="inflowPayer" list="payerSuggestions" required placeholder="e.g., Employer, John Doe, HSBC..."
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <datalist id="payerSuggestions"></datalist>
+                            </div>
+                            <div>
+                                <label for="inflowCategory" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Income Category</label>
+                                <select id="inflowCategory" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+                            </div>
+                            <div>
+                                <label for="inflowDestination" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Destination</label>
+                                <select id="inflowDestination" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="Bank Account">Bank Account</option>
+                                    <option value="Fixed Deposit">Fixed Deposit</option>
+                                    <option value="HSBC RewardCash">HSBC RewardCash</option>
+                                    <option value="Cash">Cash</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="inflowCurrency" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Currency</label>
+                                <select id="inflowCurrency" required
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="HKD" selected>HKD</option>
+                                    <option value="USD">USD</option>
+                                    <option value="JPY">JPY</option>
+                                    <option value="GBP">GBP</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="CNY">CNY</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="inflowAmount" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Amount</label>
+                                <input type="number" id="inflowAmount" step="0.01" min="0.01" required placeholder="0.00"
+                                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <!-- Inflow FX Rate (shown if Currency != HKD) -->
+                        <div id="inflowFxBox" class="hidden rounded-xl p-3 bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/80 dark:border-emerald-500/25 grid grid-cols-2 gap-3">
+                            <div>
+                                <label for="inflowExchangeRate" class="block text-[11px] font-medium text-emerald-800 dark:text-emerald-300 mb-1">Exchange Rate (HKD / Foreign)</label>
+                                <input type="number" id="inflowExchangeRate" step="0.000001" min="0.000001" value="1"
+                                    class="w-full rounded-lg border border-emerald-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-semibold">
+                            </div>
+                            <div>
+                                <span class="block text-[11px] text-emerald-700 dark:text-emerald-300 mb-1">HKD Equivalent</span>
+                                <p id="inflowHkdPreview" class="text-sm font-bold text-emerald-800 dark:text-emerald-200 py-1">HK$0.00</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="inflowNotes" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Notes (Optional)</label>
+                            <input type="text" id="inflowNotes" maxlength="160" placeholder="e.g., December salary, repaid dinner split..."
+                                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-4">
+                            <p class="text-[11px] text-slate-400">Logged separately; does not distort expenses or overwrite manual balances.</p>
+                            <button type="submit" id="saveInflowBtn"
+                                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-all active:scale-95 whitespace-nowrap">
+                                Save Inflow
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right: Analytics Charts (5 cols) -->
+            <div class="lg:col-span-5 flex flex-col gap-6">
+                <!-- Spending by Category Doughnut + Net Breakdown -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm flex-1 flex flex-col">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold">Spending by Category (Net HKD)</h3>
+                        <span class="text-[11px] text-slate-400">Line-item level</span>
+                    </div>
+                    <div class="relative h-[200px] flex items-center justify-center">
+                        <canvas id="categoryChart"></canvas>
+                        <p id="categoryChartEmpty" class="hidden text-xs text-slate-400">No expenses recorded for this month.</p>
+                    </div>
+                    <!-- Exact Net Category Breakdown List -->
+                    <div id="categoryBreakdownList" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 max-h-[130px] overflow-y-auto space-y-1.5 text-xs"></div>
+                </div>
+
+                <!-- Daily Spending Trend Bar Chart -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-sm font-semibold">Daily Spending Trend</h3>
+                        <span class="text-[11px] text-slate-400">Net HKD / Day</span>
+                    </div>
+                    <div class="relative h-[170px] flex items-center justify-center">
+                        <canvas id="dailyChart"></canvas>
+                        <p id="dailyChartEmpty" class="hidden text-xs text-slate-400">No expenses recorded for this month.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- 4. HISTORY & MANAGEMENT                -->
+        <!-- ====================================== -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200 dark:border-slate-800 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-semibold">Transaction History</h2>
+                        <p id="historySummarySubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">0 records</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <!-- Type Filter -->
+                        <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                            <button type="button" data-type-filter="ALL" class="type-filter-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">All</button>
+                            <button type="button" data-type-filter="EXPENSE" class="type-filter-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">Expenses</button>
+                            <button type="button" data-type-filter="INFLOW" class="type-filter-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">Received</button>
+                        </div>
+
+                        <!-- Expense View Toggle -->
+                        <div id="expenseViewToggleWrap" class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 text-xs font-semibold">
+                            <button id="viewModeReceiptBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">Receipt View</button>
+                            <button id="viewModeItemBtn" type="button" class="px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400">Item View</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="relative">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"/>
+                        </svg>
+                        <input type="text" id="historySearch" placeholder="Search vendor, payer, item, notes..."
+                            class="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <select id="historyCategoryFilter"
+                        class="py-2 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="ALL">All Categories</option>
+                    </select>
+
+                    <select id="historyMethodFilter"
+                        class="py-2 px-3 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        <option value="ALL">All Methods & Destinations</option>
+                        <optgroup label="Payment Methods">
+                            <option value="Credit Card (7649)">Credit Card (7649)</option>
+                            <option value="Credit Card (0007)">Credit Card (0007)</option>
+                            <option value="Octopus">Octopus</option>
+                            <option value="FPS / Bank Transfer">FPS / Bank Transfer</option>
+                            <option value="Cash">Cash</option>
+                            <option value="Debit Card">Debit Card</option>
+                        </optgroup>
+                        <optgroup label="Inflow Destinations">
+                            <option value="Bank Account">Bank Account</option>
+                            <option value="Fixed Deposit">Fixed Deposit</option>
+                            <option value="HSBC RewardCash">HSBC RewardCash</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Standard Receipt + Inflow List -->
+            <div id="historyListContainer" class="divide-y divide-slate-100 dark:divide-slate-800"></div>
+
+            <!-- Flat Item View Table -->
+            <div id="historyItemTableWrap" class="hidden overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            <th class="py-3 px-4">Type</th>
+                            <th class="py-3 px-4">Date</th>
+                            <th class="py-3 px-4">Vendor / Payer</th>
+                            <th class="py-3 px-4">Item / Notes</th>
+                            <th class="py-3 px-4">Category</th>
+                            <th class="py-3 px-4">Method / Dest.</th>
+                            <th class="py-3 px-4 text-right">HKD Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyItemTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+                </table>
+            </div>
+
+            <!-- Empty State -->
+            <div id="historyEmptyState" class="hidden py-12 px-4 text-center">
+                <p class="text-sm font-medium text-slate-700 dark:text-slate-300">No matching transactions</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Switch months, clear filters, or add a new expense or payment received above.</p>
+            </div>
+        </section>
+        </div>
+
+        <!-- ====================================== -->
+        <!-- VIEW 2: YEARLY / ANNUAL OVERVIEW       -->
+        <!-- ====================================== -->
+        <div id="yearlyOverviewView" class="hidden space-y-6">
+            <!-- Year Selector Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 rounded-2xl p-4 sm:px-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div>
+                    <h2 class="text-base font-bold">Annual Available Funds Overview</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Track how Bank Account Balance, Fixed Deposit, HSBC RewardCash, and Expenses evolve across the year.</p>
+                </div>
+                <div class="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200 dark:border-slate-700 self-start sm:self-auto">
+                    <button id="prevYearBtn" type="button"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-all">
+                        &lsaquo; <span id="prevYearLabel">2026</span>
+                    </button>
+                    <span id="currentYearLabel" class="px-3.5 py-1.5 rounded-lg text-sm font-bold bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 border border-slate-200 dark:border-slate-700">2027</span>
+                    <button id="nextYearBtn" type="button"
+                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-700 transition-all">
+                        <span id="nextYearLabel">2028</span> &rsaquo;
+                    </button>
+                </div>
+            </div>
+
+            <!-- Yearly KPI Summary Cards -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Latest End Balance</span>
+                    <p id="kpiLatestEndBalance" class="text-2xl font-bold tracking-tight text-brand-600 dark:text-brand-400 mt-2">HK$0.00</p>
+                    <p id="kpiLatestEndBalanceSub" class="text-xs text-slate-400 mt-1">No months recorded</p>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">YTD Total Expenses</span>
+                    <p id="kpiYtdExpenses" class="text-2xl font-bold tracking-tight text-rose-600 dark:text-rose-400 mt-2">HK$0.00</p>
+                    <p id="kpiYtdExpensesSub" class="text-xs text-slate-400 mt-1">Jan – Dec</p>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">YTD Total Received</span>
+                    <p id="kpiYtdReceived" class="text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400 mt-2">HK$0.00</p>
+                    <p id="kpiYtdReceivedSub" class="text-xs text-slate-400 mt-1">Separate inflow log</p>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                    <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Net Change in Available Funds</span>
+                    <p id="kpiNetFundsChange" class="text-2xl font-bold tracking-tight mt-2">HK$0.00</p>
+                    <p id="kpiNetFundsChangeSub" class="text-xs text-slate-400 mt-1">Earliest vs. latest recorded month</p>
+                </div>
+            </section>
+
+            <!-- Yearly Available Funds Chart -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h3 class="text-sm sm:text-base font-semibold">Available Funds Trend Throughout the Year</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bank Account Balance, Fixed Deposit, HSBC RewardCash, Month Expense, and End Balance (Jan – Dec).</p>
+                    </div>
+                    <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700 text-xs font-semibold self-start sm:self-auto">
+                        <button id="yearlyChartStackedBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">Stacked Bar + Line</button>
+                        <button id="yearlyChartLineBtn" type="button" class="px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400">Multi-Line</button>
+                    </div>
+                </div>
+                <div class="relative h-[320px] sm:h-[360px] w-full">
+                    <canvas id="yearlyFundsChart"></canvas>
+                </div>
+            </section>
+
+            <!-- 12-Month Breakdown Table -->
+            <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+                <div class="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-semibold">12-Month Breakdown (<span id="yearlyTableYearLabel">2027</span>)</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Click any month row to jump directly to that month in the Monthly Dashboard.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                <th class="py-3 px-4">Month</th>
+                                <th class="py-3 px-4 text-right">Bank Account</th>
+                                <th class="py-3 px-4 text-right">Fixed Deposit</th>
+                                <th class="py-3 px-4 text-right">HSBC RewardCash</th>
+                                <th class="py-3 px-4 text-right">Month Expense</th>
+                                <th class="py-3 px-4 text-right">Total Received</th>
+                                <th class="py-3 px-4 text-right">End Balance</th>
+                                <th class="py-3 px-4 text-right">MoM Change</th>
+                            </tr>
+                        </thead>
+                        <tbody id="yearlyTableBody" class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- ========================================== -->
+    <!-- MODALS                                     -->
+    <!-- ========================================== -->
+
+    <!-- Credit Card (7649) Reconciliation Modal -->
+    <div id="cc7649Modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl max-h-[90vh] flex flex-col gap-4 overflow-y-auto">
+            <div class="flex items-start justify-between">
+                <div>
+                    <h3 class="text-base font-bold">Credit Card (7649) Reconciliation</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Pick your statement cycle dates, record partial/full bill payments, or carry over unpaid balance.</p>
+                </div>
+                <button type="button" data-close-modal="cc7649Modal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Month Tally Summary -->
+            <div class="grid grid-cols-3 gap-3">
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700">
+                    <span class="text-[11px] text-slate-500 dark:text-slate-400">Month Charges</span>
+                    <p id="modalCCCharges" class="text-base font-bold mt-0.5">HK$0.00</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-500/10 border border-emerald-200/70 dark:border-emerald-500/20">
+                    <span class="text-[11px] text-emerald-700 dark:text-emerald-300">Payments Settled</span>
+                    <p id="modalCCPaid" class="text-base font-bold text-emerald-700 dark:text-emerald-300 mt-0.5">HK$0.00</p>
+                </div>
+                <div class="p-3 rounded-xl bg-amber-50/80 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30">
+                    <span class="text-[11px] font-medium text-amber-800 dark:text-amber-300">Remaining Unpaid</span>
+                    <p id="modalCCRemaining" class="text-base font-bold text-amber-800 dark:text-amber-200 mt-0.5">HK$0.00</p>
+                </div>
+            </div>
+
+            <!-- One-click Carry Over Banner -->
+            <div id="modalCarryOverBar" class="hidden p-3.5 rounded-xl bg-amber-50/60 dark:bg-amber-500/10 border border-dashed border-amber-300 dark:border-amber-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span class="text-xs text-amber-900 dark:text-amber-200">Roll unpaid balance into <strong id="modalNextMonthName">next month</strong> as a <strong>Legacy Expense</strong>?</span>
+                <button id="carryOverBtn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap">
+                    Carry Over HK$0.00
+                </button>
+            </div>
+
+            <!-- Record Bill Payment Form -->
+            <form id="ccPaymentForm" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <span class="text-xs font-semibold">Record Partial / Full Bill Payment</span>
+                <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                    <input type="date" id="ccPayDate" required class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                    <input type="number" id="ccPayAmount" step="0.01" min="0.01" required placeholder="Amount (HKD)" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs font-semibold">
+                    <input type="text" id="ccPayNote" maxlength="80" placeholder="Note (optional)" class="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                    <button type="submit" class="rounded-lg bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold py-1.5 px-3">Add Payment</button>
+                </div>
+                <div id="ccPaymentsList" class="space-y-1.5 pt-1"></div>
+            </form>
+
+            <!-- Statement Cycle Date Pickers -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold">Statement Cycle Transactions</span>
+                    <span class="text-[11px] text-slate-400">Pick Start &amp; End dates</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label for="cycleStartDate" class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Start Date</label>
+                        <input type="date" id="cycleStartDate" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                    </div>
+                    <div>
+                        <label for="cycleEndDate" class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">End Date</label>
+                        <input type="date" id="cycleEndDate" class="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 text-xs">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between text-xs px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800">
+                    <span class="font-medium">Cycle Sum (Card 7649)</span>
+                    <span id="cycleTotalAmount" class="font-bold">HK$0.00</span>
+                </div>
+                <div id="cycleTransactionsList" class="max-h-[180px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 text-xs"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manage Categories Modal (Two Tabs: Expense & Income) -->
+    <div id="manageCategoriesModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-base font-bold">Manage Categories</h3>
+                <button type="button" data-close-modal="manageCategoriesModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex gap-2 mb-4 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-semibold">
+                <button type="button" id="catTabExpense" class="flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">Expense Categories</button>
+                <button type="button" id="catTabIncome" class="flex-1 py-1.5 rounded-lg text-slate-500 dark:text-slate-400">Income Categories</button>
+            </div>
+
+            <form id="addCategoryForm" class="flex gap-2 mb-3">
+                <input type="text" id="newCategoryInput" required maxlength="40" placeholder="Add new category..."
+                    class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold">Add</button>
+            </form>
+
+            <div id="modalCategoriesList" class="flex-1 overflow-y-auto space-y-1.5 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Rename Category Modal -->
+    <div id="renameCategoryModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl">
+            <h3 class="text-base font-semibold">Rename Category</h3>
+            <form id="renameCategoryForm" class="mt-4 space-y-4">
+                <input type="hidden" id="renameOldCat">
+                <input type="text" id="renameNewCat" required maxlength="40"
+                    class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <div class="flex justify-end gap-2">
+                    <button type="button" data-close-modal="renameCategoryModal" class="px-4 py-2 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                    <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-xl bg-brand-600 hover:bg-brand-700 text-white">Rename</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl">
+            <h3 id="deleteConfirmTitle" class="text-base font-semibold text-rose-600 dark:text-rose-400">Confirm Delete</h3>
+            <p id="deleteConfirmMessage" class="text-sm text-slate-600 dark:text-slate-300 mt-2">Are you sure? This cannot be undone.</p>
+            <div class="flex justify-end gap-2 mt-5">
+                <button type="button" data-close-modal="deleteConfirmModal" class="px-4 py-2 text-sm rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+                <button type="button" id="confirmDeleteBtn" class="px-4 py-2 text-sm font-semibold rounded-xl bg-rose-600 hover:bg-rose-700 text-white">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Backup & Restore (JSON) Modal -->
+    <div id="backupRestoreModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-800 shadow-xl space-y-5">
+            <div class="flex items-start justify-between">
+                <div>
+                    <h3 class="text-base font-bold">Backup &amp; Restore (JSON)</h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Save a complete snapshot to iCloud Drive / your Mac, or restore from a previous backup.</p>
+                </div>
+                <button type="button" data-close-modal="backupRestoreModal" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Download Backup -->
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                <span class="text-xs font-semibold">1. Download Full Snapshot</span>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">Includes all expense receipts, inflows, monthly balances, Card 7649 payments, and custom categories.</p>
+                <button id="downloadBackupBtn" type="button"
+                    class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shadow-sm transition-all active:scale-95">
+                    Download Full Backup (.json)
+                </button>
+            </div>
+
+            <!-- Restore Backup -->
+            <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
+                <span class="text-xs font-semibold">2. Restore from Backup</span>
+                <input type="file" id="restoreFileInput" accept=".json,application/json"
+                    class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 dark:file:bg-slate-700 file:text-slate-700 dark:file:text-slate-200 hover:file:bg-slate-300 cursor-pointer">
+
+                <div id="restorePreviewBox" class="hidden p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+                    <p class="font-semibold text-brand-600 dark:text-brand-400">Backup Validated — Ready to Restore:</p>
+                    <ul id="restoreSummaryList" class="text-[11px] text-slate-600 dark:text-slate-300 space-y-0.5 list-disc list-inside"></ul>
+                    <button id="confirmRestoreBtn" type="button"
+                        class="mt-2 w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-all active:scale-95">
+                        Confirm &amp; Restore to Cloud
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Private Self-Hosted Auth Gate Overlay -->
+    <div id="authGateOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-100/95 dark:bg-slate-950/95 backdrop-blur-md p-4">
+        <div class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full p-8 border border-slate-200 dark:border-slate-800 shadow-2xl text-center space-y-5">
+            <div class="w-14 h-14 rounded-2xl bg-brand-600 mx-auto flex items-center justify-center text-white shadow-lg shadow-brand-500/30">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/>
+                </svg>
+            </div>
+            <div>
+                <h2 class="text-xl font-bold tracking-tight">SpendFlow</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Private Personal Finance Tracker</p>
+            </div>
+
+            <!-- Setup Required State -->
+            <div id="authSetupBox" class="hidden text-left p-4 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs space-y-2">
+                <p class="font-semibold text-amber-900 dark:text-amber-200">Firebase Setup Required</p>
+                <p class="text-amber-800 dark:text-amber-300 leading-relaxed">
+                    Open <code class="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-semibold">index.html</code> and paste your Firebase project keys into <code class="px-1 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 font-semibold">USER_FIREBASE_CONFIG</code> at the top of the script.
+                </p>
+            </div>
+
+            <!-- Google Sign-In State -->
+            <div id="authSignInBox" class="hidden space-y-3">
+                <button id="googleSignInBtn" type="button"
+                    class="w-full py-3 px-4 rounded-xl bg-slate-900 dark:bg-white hover:bg-slate-800 dark:hover:bg-slate-100 text-white dark:text-slate-900 text-sm font-semibold shadow-sm transition-all active:scale-95 flex items-center justify-center gap-2.5">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81z"/>
+                    </svg>
+                    <span>Sign in with Google</span>
+                </button>
+                <p class="text-[11px] text-slate-400">Your financial data is encrypted and locked to your Google account.</p>
+            </div>
+
+            <!-- Error / Access Denied Message -->
+            <p id="authErrorMsg" class="hidden text-xs font-medium text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-500/10 p-3 rounded-xl border border-rose-200 dark:border-rose-500/20"></p>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- APPLICATION LOGIC & FIREBASE INTEGRATION   -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 0. SELF-HOSTING CONFIGURATION (GitHub Pages / Netlify)
+        //    Paste your Firebase Web App config below when self-hosting.
+        // ==========================================
+        const USER_FIREBASE_CONFIG = {
+            apiKey: "PASTE_API_KEY",
+            authDomain: "PASTE_AUTH_DOMAIN",
+            projectId: "PASTE_PROJECT_ID",
+            storageBucket: "PASTE_STORAGE_BUCKET",
+            messagingSenderId: "PASTE_MESSAGING_SENDER_ID",
+            appId: "PASTE_APP_ID"
+        };
+
+        // Optional: Set your Gmail address here (e.g. "yourname@gmail.com") for an extra client-side lock
+        const ALLOWED_EMAIL = "";
+
+        const isPreviewEnv = typeof __firebase_config !== 'undefined';
+
+        // ==========================================
+        // 1. Constants & State
+        // ==========================================
+        const DEFAULT_EXPENSE_CATEGORIES = [
+            "1:43 Collection", "1:64 Hot Wheels", "Adult", "Clothing", "Condiment",
+            "Delivery Fee", "Dessert", "Dinner", "Discount", "Edward",
+            "Electronics", "Entertainment", "Gym", "Home Allowance", "Legacy Expense",
+            "Lunch", "MBA Admissions Prep", "Medical Fee", "Miscellaneous", "Mobile/Network",
+            "Physical Storage", "Processing Fee", "Productivity", "Property Management", "Salaries Tax",
+            "Security", "Self-Care", "Snack", "Stationery", "Transportation"
+        ];
+
+        const DEFAULT_INCOME_CATEGORIES = [
+            "Salary", "Loan Repayment", "Interest / Dividend", "Cashback / Rebate",
+            "Reimbursement", "Bonus", "Other"
+        ];
+
+        const CHART_PALETTE = [
+            '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6',
+            '#f97316', '#14b8a6', '#ef4444', '#84cc16', '#3b82f6', '#a855f7',
+            '#0ea5e9', '#d946ef', '#eab308', '#22c55e'
+        ];
+
+        const CURRENCY_SYMBOLS = {
+            HKD: 'HK$', USD: 'US$', JPY: '¥', GBP: '£', EUR: '€',
+            CNY: '¥', AUD: 'A$', CAD: 'C$', SGD: 'S$', TWD: 'NT$'
+        };
+
+        const state = {
+            activeMainTab: 'monthly', // monthly | yearly
+            selectedMonth: getTodayYYYYMM(),
+            selectedYear: Number(getTodayYYYYMM().slice(0, 4)),
+            yearlyChartMode: 'stacked', // stacked | line
+            receipts: [],
+            inflows: [],
+            ccPayments: [],
+            monthlyBalances: {}, // { 'YYYY-MM': { bankBalance, fixedDeposit, rewardCash } }
+            expenseCategories: [...DEFAULT_EXPENSE_CATEGORIES],
+            incomeCategories: [...DEFAULT_INCOME_CATEGORIES],
+            subtractExpenseFromBalance: true,
+            historyTypeFilter: 'ALL', // ALL | EXPENSE | INFLOW
+            historyViewMode: 'receipt', // receipt | item
+            historySearch: '',
+            historyCategory: 'ALL',
+            historyMethod: 'ALL',
+            expandedReceipts: new Set(),
+            manageCatTab: 'expense', // expense | income
+            isDark: false,
+            pendingDeleteAction: null
+        };
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'spendflow-expense-tracker';
+        let categoryChartInstance = null;
+        let dailyChartInstance = null;
+        let yearlyChartInstance = null;
+        let balanceSaveTimer = null;
+        let pendingRestoreData = null;
+        let activeUnsubscribers = [];
+
+        // Path helpers: Preview uses /artifacts/{appId}/users/{uid}/..., Self-hosted uses /users/{uid}/...
+        function userCol(colName) {
+            return isPreviewEnv
+                ? collection(db, 'artifacts', appId, 'users', currentUser.uid, colName)
+                : collection(db, 'users', currentUser.uid, colName);
+        }
+        function userDoc(colName, docId) {
+            return isPreviewEnv
+                ? doc(db, 'artifacts', appId, 'users', currentUser.uid, colName, docId)
+                : doc(db, 'users', currentUser.uid, colName, docId);
+        }
+
+        // ==========================================
+        // 2. Utility Helpers
+        // ==========================================
+        function getTodayYYYYMMDD() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+        function getTodayYYYYMM() { return getTodayYYYYMMDD().slice(0, 7); }
+
+        function shiftMonth(yyyyMm, delta) {
+            const [y, m] = yyyyMm.split('-').map(Number);
+            const d = new Date(y, m - 1 + delta, 1);
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function formatMonthDisplay(yyyyMm) {
+            const [y, m] = yyyyMm.split('-').map(Number);
+            return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        }
+
+        function formatMoney(amount, currency = 'HKD') {
+            const sym = CURRENCY_SYMBOLS[currency] || `${currency} `;
+            const num = Number(amount) || 0;
+            const dec = currency === 'JPY' ? 0 : 2;
+            const str = Math.abs(num).toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+            return num < 0 ? `-${sym}${str}` : `${sym}${str}`;
+        }
+
+        function escapeHTML(str) {
+            const div = document.createElement('div');
+            div.textContent = str ?? '';
+            return div.innerHTML;
+        }
+
+        function getCategoryColor(cat) {
+            const idx = state.expenseCategories.indexOf(cat);
+            return CHART_PALETTE[(idx >= 0 ? idx : 0) % CHART_PALETTE.length];
+        }
+
+        function showToast(msg, type = 'success') {
+            const wrap = document.getElementById('toastContainer');
+            const el = document.createElement('div');
+            el.className = `${type === 'error' ? 'bg-rose-600 text-white' : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'} px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium pointer-events-auto transition-all duration-300 opacity-0 translate-y-2`;
+            el.textContent = msg;
+            wrap.appendChild(el);
+            requestAnimationFrame(() => el.classList.remove('opacity-0', 'translate-y-2'));
+            setTimeout(() => {
+                el.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        function updateSyncStatus(ok, text) {
+            document.getElementById('syncDot').className = `w-1.5 h-1.5 rounded-full inline-block ${ok ? 'bg-emerald-500' : 'bg-amber-400'}`;
+            document.getElementById('syncText').textContent = text;
+        }
+
+        // ==========================================
+        // 3. Firebase Init & Real-Time Sync
+        // ==========================================
+        function showAuthGate(mode, errorText = '') {
+            const overlay = document.getElementById('authGateOverlay');
+            overlay.classList.remove('hidden');
+            overlay.classList.add('flex');
+            document.getElementById('authSetupBox').classList.toggle('hidden', mode !== 'setup');
+            document.getElementById('authSignInBox').classList.toggle('hidden', mode !== 'signin');
+            const errEl = document.getElementById('authErrorMsg');
+            if (errorText) {
+                errEl.textContent = errorText;
+                errEl.classList.remove('hidden');
+            } else {
+                errEl.classList.add('hidden');
+            }
+        }
+
+        function hideAuthGate() {
+            const overlay = document.getElementById('authGateOverlay');
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+        }
+
+        async function initFirebase() {
+            try {
+                // Mode A: Running inside Gemini Preview
+                if (isPreviewEnv) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    db = getFirestore(app);
+                    auth = getAuth(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                        currentUser = cred.user;
+                    } else {
+                        const cred = await signInAnonymously(auth);
+                        currentUser = cred.user;
+                    }
+
+                    if (!currentUser) { updateSyncStatus(false, 'Auth Failed'); return; }
+                    updateSyncStatus(true, 'Synced');
+                    subscribeToFirestore();
+                    return;
+                }
+
+                // Mode B: Self-Hosted (GitHub Pages / Netlify / Local)
+                if (!USER_FIREBASE_CONFIG.apiKey || USER_FIREBASE_CONFIG.apiKey === 'PASTE_API_KEY') {
+                    updateSyncStatus(false, 'Setup Required');
+                    showAuthGate('setup');
+                    return;
+                }
+
+                const app = initializeApp(USER_FIREBASE_CONFIG);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Handle redirect result (for iPad Safari / mobile browsers)
+                try { await getRedirectResult(auth); } catch (redirErr) { console.error(redirErr); }
+
+                onAuthStateChanged(auth, async (user) => {
+                    // Clean up previous listeners
+                    activeUnsubscribers.forEach(u => u());
+                    activeUnsubscribers = [];
+
+                    if (!user) {
+                        currentUser = null;
+                        document.getElementById('userAuthControls').classList.add('hidden');
+                        document.getElementById('userAuthControls').classList.remove('flex');
+                        updateSyncStatus(false, 'Locked');
+                        showAuthGate('signin');
+                        return;
+                    }
+
+                    // Enforce optional ALLOWED_EMAIL gate
+                    if (ALLOWED_EMAIL && user.email && user.email.toLowerCase() !== ALLOWED_EMAIL.trim().toLowerCase()) {
+                        await signOut(auth);
+                        showAuthGate('signin', `Access denied for ${user.email}. This tracker is private.`);
+                        return;
+                    }
+
+                    currentUser = user;
+                    hideAuthGate();
+                    document.getElementById('userEmailBadge').textContent = user.email || user.displayName || 'Signed In';
+                    document.getElementById('userAuthControls').classList.remove('hidden');
+                    document.getElementById('userAuthControls').classList.add('flex');
+                    updateSyncStatus(true, 'Synced');
+                    subscribeToFirestore();
+                });
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                updateSyncStatus(false, 'Offline Mode');
+                renderAll();
+            }
+        }
+
+        function subscribeToFirestore() {
+            if (!db || !currentUser) return;
+
+            activeUnsubscribers.push(
+                onSnapshot(userCol('receipts'), (snap) => {
+                    state.receipts = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    populateDatalists();
+                    renderAll();
+                }, (err) => console.error('Receipts listener error:', err))
+            );
+
+            activeUnsubscribers.push(
+                onSnapshot(userCol('inflows'), (snap) => {
+                    state.inflows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    populateDatalists();
+                    renderAll();
+                }, (err) => console.error('Inflows listener error:', err))
+            );
+
+            activeUnsubscribers.push(
+                onSnapshot(userCol('ccPayments'), (snap) => {
+                    state.ccPayments = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+                    renderOverview();
+                    renderCCModal();
+                }, (err) => console.error('CC payments listener error:', err))
+            );
+
+            activeUnsubscribers.push(
+                onSnapshot(userCol('monthlyBalances'), (snap) => {
+                    const map = {};
+                    snap.docs.forEach(d => { map[d.id] = d.data(); });
+                    state.monthlyBalances = map;
+                    syncBalanceInputsFromState();
+                    renderOverview();
+                    if (state.activeMainTab === 'yearly') renderYearlyOverview();
+                }, (err) => console.error('Monthly balances listener error:', err))
+            );
+
+            activeUnsubscribers.push(
+                onSnapshot(userDoc('settings', 'preferences'), (snap) => {
+                    if (snap.exists()) {
+                        const data = snap.data();
+                        if (Array.isArray(data.expenseCategories) && data.expenseCategories.length) {
+                            state.expenseCategories = data.expenseCategories;
+                        }
+                        if (Array.isArray(data.incomeCategories) && data.incomeCategories.length) {
+                            state.incomeCategories = data.incomeCategories;
+                        }
+                        if (typeof data.subtractExpenseFromBalance === 'boolean') {
+                            state.subtractExpenseFromBalance = data.subtractExpenseFromBalance;
+                            document.getElementById('subtractExpenseToggle').checked = state.subtractExpenseFromBalance;
+                        }
+                    }
+                    populateCategorySelects();
+                    renderManageCategoriesList();
+                    renderOverview();
+                }, (err) => console.error('Preferences listener error:', err))
+            );
+        }
+
+        async function savePreferences() {
+            if (!db || !currentUser) return;
+            try {
+                await setDoc(userDoc('settings', 'preferences'), {
+                    expenseCategories: state.expenseCategories,
+                    incomeCategories: state.incomeCategories,
+                    subtractExpenseFromBalance: state.subtractExpenseFromBalance
+                }, { merge: true });
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save preferences.', 'error');
+            }
+        }
+
+        async function saveCurrentMonthBalances() {
+            const month = state.selectedMonth;
+            const bankBalance = parseFloat(document.getElementById('inputBankBalance').value) || 0;
+            const fixedDeposit = parseFloat(document.getElementById('inputFixedDeposit').value) || 0;
+            const rewardCash = parseFloat(document.getElementById('inputRewardCash').value) || 0;
+
+            state.monthlyBalances[month] = { bankBalance, fixedDeposit, rewardCash };
+            renderOverview();
+
+            if (!db || !currentUser) return;
+            try {
+                await setDoc(userDoc('monthlyBalances', month), {
+                    bankBalance, fixedDeposit, rewardCash, updatedAt: Date.now()
+                }, { merge: true });
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save monthly balances.', 'error');
+            }
+        }
+
+        function syncBalanceInputsFromState() {
+            const b = state.monthlyBalances[state.selectedMonth] || { bankBalance: 0, fixedDeposit: 0, rewardCash: 0 };
+            document.getElementById('inputBankBalance').value = b.bankBalance || '';
+            document.getElementById('inputFixedDeposit').value = b.fixedDeposit || '';
+            document.getElementById('inputRewardCash').value = b.rewardCash || '';
+        }
+
+        // ==========================================
+        // 4. Data Selectors & Populators
+        // ==========================================
+        function getMonthReceipts() {
+            return state.receipts.filter(r => (r.date || '').startsWith(state.selectedMonth));
+        }
+        function getMonthInflows() {
+            return state.inflows.filter(i => (i.date || '').startsWith(state.selectedMonth));
+        }
+        function getMonthCCPayments() {
+            return state.ccPayments.filter(p => p.month === state.selectedMonth);
+        }
+
+        function populateDatalists() {
+            const vendors = [...new Set(state.receipts.map(r => (r.vendor || '').trim()).filter(Boolean))].sort();
+            document.getElementById('vendorSuggestions').innerHTML = vendors.map(v => `<option value="${escapeHTML(v)}"></option>`).join('');
+
+            const payers = [...new Set(state.inflows.map(i => (i.payer || '').trim()).filter(Boolean))].sort();
+            document.getElementById('payerSuggestions').innerHTML = payers.map(p => `<option value="${escapeHTML(p)}"></option>`).join('');
+        }
+
+        function populateCategorySelects() {
+            // Inflow category select
+            const inflowSel = document.getElementById('inflowCategory');
+            const prevInflow = inflowSel.value;
+            inflowSel.innerHTML = state.incomeCategories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+            if (state.incomeCategories.includes(prevInflow)) inflowSel.value = prevInflow;
+
+            // History category filter (Expense + Income)
+            const histSel = document.getElementById('historyCategoryFilter');
+            const prevHist = histSel.value;
+            histSel.innerHTML = `<option value="ALL">All Categories</option>` +
+                `<optgroup label="Expense Categories">${state.expenseCategories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('')}</optgroup>` +
+                `<optgroup label="Income Categories">${state.incomeCategories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('')}</optgroup>`;
+            if (prevHist === 'ALL' || state.expenseCategories.includes(prevHist) || state.incomeCategories.includes(prevHist)) {
+                histSel.value = prevHist;
+            }
+
+            // Existing line item dropdowns
+            document.querySelectorAll('.line-item-category').forEach(sel => {
+                const cur = sel.value;
+                sel.innerHTML = state.expenseCategories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+                if (state.expenseCategories.includes(cur)) sel.value = cur;
+            });
+        }
+
+        // ==========================================
+        // 5. Render Overview & Analytics Charts
+        // ==========================================
+        function renderOverview() {
+            const monthReceipts = getMonthReceipts();
+            const monthInflows = getMonthInflows();
+            const monthPayments = getMonthCCPayments();
+
+            document.getElementById('balancesMonthLabel').textContent = formatMonthDisplay(state.selectedMonth);
+
+            // Net Expense (negative line items directly deduct)
+            let monthExpense = 0;
+            let totalItemCount = 0;
+            monthReceipts.forEach(r => {
+                monthExpense += Number(r.totalHkd) || 0;
+                totalItemCount += Array.isArray(r.items) ? r.items.length : 0;
+            });
+
+            // Total Received (Separate Inflow Log)
+            const monthReceived = monthInflows.reduce((s, i) => s + (Number(i.hkdAmount) || 0), 0);
+
+            // Net Cash Flow
+            const netCashFlow = monthReceived - monthExpense;
+
+            document.getElementById('metricMonthExpense').textContent = formatMoney(monthExpense);
+            document.getElementById('metricExpenseCount').textContent = `${monthReceipts.length} receipt${monthReceipts.length === 1 ? '' : 's'} · ${totalItemCount} item${totalItemCount === 1 ? '' : 's'}`;
+
+            document.getElementById('metricMonthReceived').textContent = formatMoney(monthReceived);
+            document.getElementById('metricInflowCount').textContent = `${monthInflows.length} payment${monthInflows.length === 1 ? '' : 's'} received`;
+
+            const netEl = document.getElementById('metricNetCashFlow');
+            netEl.textContent = (netCashFlow > 0 ? '+' : '') + formatMoney(netCashFlow);
+            netEl.className = `text-2xl font-bold tracking-tight mt-2 ${netCashFlow >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+
+            // Credit Card (7649) Tally
+            const ccCharges = monthReceipts.filter(r => r.paymentMethod === 'Credit Card (7649)').reduce((s, r) => s + (Number(r.totalHkd) || 0), 0);
+            const ccPaid = monthPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+            const ccRemaining = ccCharges - ccPaid;
+
+            document.getElementById('metricCC7649Tally').textContent = formatMoney(ccRemaining);
+            document.getElementById('metricCC7649Sub').textContent = `Charges: ${formatMoney(ccCharges)} · Paid: ${formatMoney(ccPaid)}`;
+
+            // End Balance
+            const bal = state.monthlyBalances[state.selectedMonth] || { bankBalance: 0, fixedDeposit: 0, rewardCash: 0 };
+            const rawAssets = (Number(bal.bankBalance) || 0) + (Number(bal.fixedDeposit) || 0) + (Number(bal.rewardCash) || 0);
+            const endBalance = state.subtractExpenseFromBalance ? (rawAssets - monthExpense) : rawAssets;
+            document.getElementById('dispEndBalance').textContent = formatMoney(endBalance);
+            document.getElementById('dispEndBalanceFormula').textContent = state.subtractExpenseFromBalance
+                ? 'Bank + FD + RC − Month Expense'
+                : 'Bank + FD + RC (Raw Sum)';
+
+            renderCharts(monthReceipts);
+        }
+
+        function renderCharts(monthReceipts) {
+            const textColor = state.isDark ? '#cbd5e1' : '#475569';
+            const gridColor = state.isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)';
+
+            // 1. Category Doughnut (Net per category; clamp negative net to 0 for doughnut, show exact net in breakdown list)
+            if (categoryChartInstance) { categoryChartInstance.destroy(); categoryChartInstance = null; }
+            const catCanvas = document.getElementById('categoryChart');
+            const catEmpty = document.getElementById('categoryChartEmpty');
+            const breakdownEl = document.getElementById('categoryBreakdownList');
+
+            const catNet = {};
+            monthReceipts.forEach(r => {
+                (r.items || []).forEach(it => {
+                    const c = it.category || 'Miscellaneous';
+                    catNet[c] = (catNet[c] || 0) + (Number(it.hkdAmount) || 0);
+                });
+            });
+
+            const entries = Object.entries(catNet).sort((a, b) => b[1] - a[1]);
+            const positiveForChart = entries.filter(([, val]) => val > 0);
+
+            if (entries.length === 0) {
+                catCanvas.classList.add('hidden');
+                catEmpty.classList.remove('hidden');
+                breakdownEl.innerHTML = '';
+            } else {
+                breakdownEl.innerHTML = entries.map(([cat, val]) => `
+                    <div class="flex items-center justify-between">
+                        <span class="flex items-center gap-1.5 truncate pr-2">
+                            <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color:${getCategoryColor(cat)}"></span>
+                            <span class="truncate">${escapeHTML(cat)}</span>
+                        </span>
+                        <span class="font-semibold whitespace-nowrap ${val < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}">${formatMoney(val)}</span>
+                    </div>
+                `).join('');
+
+                if (positiveForChart.length === 0) {
+                    catCanvas.classList.add('hidden');
+                    catEmpty.textContent = 'Net category spend is ≤ HK$0.00';
+                    catEmpty.classList.remove('hidden');
+                } else {
+                    catCanvas.classList.remove('hidden');
+                    catEmpty.classList.add('hidden');
+                    categoryChartInstance = new Chart(catCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: positiveForChart.map(e => e[0]),
+                            datasets: [{
+                                data: positiveForChart.map(e => Math.max(0, e[1])),
+                                backgroundColor: positiveForChart.map(e => getCategoryColor(e[0])),
+                                borderWidth: 2,
+                                borderColor: state.isDark ? '#0f172a' : '#ffffff',
+                                hoverOffset: 5
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '62%',
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${formatMoney(ctx.raw)}` } }
+                            }
+                        }
+                    });
+                }
+            }
+
+            // 2. Daily Spending Trend Bar Chart
+            if (dailyChartInstance) { dailyChartInstance.destroy(); dailyChartInstance = null; }
+            const dailyCanvas = document.getElementById('dailyChart');
+            const dailyEmpty = document.getElementById('dailyChartEmpty');
+
+            if (monthReceipts.length === 0) {
+                dailyCanvas.classList.add('hidden');
+                dailyEmpty.classList.remove('hidden');
+            } else {
+                dailyCanvas.classList.remove('hidden');
+                dailyEmpty.classList.add('hidden');
+                const [y, m] = state.selectedMonth.split('-').map(Number);
+                const days = new Date(y, m, 0).getDate();
+                const totals = Array(days).fill(0);
+                monthReceipts.forEach(r => {
+                    const day = parseInt((r.date || '').split('-')[2], 10);
+                    if (day >= 1 && day <= days) totals[day - 1] += Number(r.totalHkd) || 0;
+                });
+
+                dailyChartInstance = new Chart(dailyCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: Array.from({ length: days }, (_, i) => String(i + 1)),
+                        datasets: [{
+                            data: totals,
+                            backgroundColor: totals.map(v => v < 0 ? '#10b981' : '#6366f1'),
+                            borderRadius: 5,
+                            maxBarThickness: 14
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                                callbacks: {
+                                    title: (items) => `${state.selectedMonth}-${String(items[0].label).padStart(2, '0')}`,
+                                    label: (ctx) => ` ${formatMoney(ctx.raw)}`
+                                }
+                            }
+                        },
+                        scales: {
+                            x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 }, maxTicksLimit: 10 } },
+                            y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 }, callback: v => `HK$${v}` } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // ==========================================
+        // 6. Dual-Mode Entry Form Logic
+        // ==========================================
+        function switchEntryTab(mode) {
+            const isExp = mode === 'expense';
+            document.getElementById('panelExpenseForm').classList.toggle('hidden', !isExp);
+            document.getElementById('panelInflowForm').classList.toggle('hidden', isExp);
+
+            const expBtn = document.getElementById('tabBtnExpense');
+            const infBtn = document.getElementById('tabBtnInflow');
+
+            expBtn.className = isExp
+                ? 'flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-brand-600 text-brand-600 dark:text-brand-400 bg-white dark:bg-slate-900 transition-colors'
+                : 'flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors';
+
+            infBtn.className = !isExp
+                ? 'flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 transition-colors'
+                : 'flex-1 py-3.5 px-4 text-sm font-semibold border-b-2 border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors';
+        }
+
+        document.getElementById('tabBtnExpense').addEventListener('click', () => switchEntryTab('expense'));
+        document.getElementById('tabBtnInflow').addEventListener('click', () => switchEntryTab('inflow'));
+
+        // Expense Line Items
+        function createLineItemRow(item = null) {
+            const isForeign = document.getElementById('receiptCurrency').value !== 'HKD';
+            const row = document.createElement('div');
+            row.className = 'line-item-row grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/70';
+
+            const catOpts = state.expenseCategories.map(c =>
+                `<option value="${escapeHTML(c)}" ${item && item.category === c ? 'selected' : ''}>${escapeHTML(c)}</option>`
+            ).join('');
+
+            row.innerHTML = `
+                <div class="sm:col-span-4">
+                    <input type="text" class="line-item-name w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        required placeholder="Item (e.g., iPhone, Trade-in)" value="${escapeHTML(item?.name || '')}">
+                </div>
+                <div class="sm:col-span-3">
+                    <select class="line-item-category w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        ${catOpts}
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <input type="number" step="0.01" required placeholder="0.00"
+                        class="line-item-amount w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500"
+                        value="${item?.amount !== undefined ? item.amount : ''}">
+                </div>
+                <div class="sm:col-span-2 flex items-center justify-between sm:justify-end gap-1.5">
+                    <label class="fx-isolate-wrap ${isForeign ? 'inline-flex' : 'hidden'} items-center gap-1 text-[10px] font-medium text-slate-600 dark:text-slate-300 cursor-pointer" title="Isolate from FX (pure HKD)">
+                        <input type="checkbox" class="line-item-isolate rounded border-slate-300 text-brand-600" ${item?.isIsolatedHkd ? 'checked' : ''}>
+                        <span>HKD</span>
+                    </label>
+                    <span class="line-item-hkd text-xs font-semibold whitespace-nowrap">HK$0.00</span>
+                </div>
+                <div class="sm:col-span-1 flex justify-end">
+                    <button type="button" class="remove-item-btn p-1 rounded-lg text-slate-400 hover:text-rose-600" title="Remove">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                    </button>
+                </div>
+            `;
+
+            const catSel = row.querySelector('.line-item-category');
+            const isoCb = row.querySelector('.line-item-isolate');
+            catSel.addEventListener('change', () => {
+                if (document.getElementById('receiptCurrency').value !== 'HKD' && catSel.value === 'Processing Fee') {
+                    isoCb.checked = true;
+                }
+                recalcReceiptTotals();
+            });
+            row.querySelector('.line-item-amount').addEventListener('input', recalcReceiptTotals);
+            isoCb.addEventListener('change', recalcReceiptTotals);
+            row.querySelector('.remove-item-btn').addEventListener('click', () => {
+                if (document.getElementById('lineItemsContainer').children.length <= 1) {
+                    showToast('At least one line item is required.', 'error');
+                    return;
+                }
+                row.remove();
+                recalcReceiptTotals();
+            });
+
+            document.getElementById('lineItemsContainer').appendChild(row);
+            recalcReceiptTotals();
+        }
+
+        function recalcReceiptTotals() {
+            const curr = document.getElementById('receiptCurrency').value;
+            const isForeign = curr !== 'HKD';
+            const rate = isForeign ? (parseFloat(document.getElementById('fxExchangeRate').value) || 1) : 1;
+
+            let totalHkd = 0;
+            let totalForeign = 0;
+
+            document.querySelectorAll('.line-item-row').forEach(row => {
+                const amt = parseFloat(row.querySelector('.line-item-amount').value) || 0;
+                const iso = isForeign && row.querySelector('.line-item-isolate').checked;
+                const hkd = (isForeign && !iso) ? (amt * rate) : amt;
+
+                const hkdEl = row.querySelector('.line-item-hkd');
+                hkdEl.textContent = formatMoney(hkd, 'HKD');
+                hkdEl.className = `line-item-hkd text-xs font-semibold whitespace-nowrap ${hkd < 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'}`;
+
+                totalHkd += hkd;
+                if (isForeign && !iso) totalForeign += amt;
+            });
+
+            document.getElementById('receiptTotalHkd').textContent = formatMoney(totalHkd, 'HKD');
+            const fEl = document.getElementById('receiptTotalForeign');
+            if (isForeign) {
+                fEl.textContent = `(${formatMoney(totalForeign, curr)} @ ${rate.toFixed(4)})`;
+                fEl.classList.remove('hidden');
+            } else {
+                fEl.classList.add('hidden');
+            }
+        }
+
+        function updateExpenseCurrencyUI() {
+            const curr = document.getElementById('receiptCurrency').value;
+            const isForeign = curr !== 'HKD';
+            document.getElementById('fxHelperBox').classList.toggle('hidden', !isForeign);
+            document.querySelectorAll('.fx-curr-lbl').forEach(el => el.textContent = curr);
+            document.querySelectorAll('.fx-isolate-wrap').forEach(el => {
+                el.classList.toggle('hidden', !isForeign);
+                el.classList.toggle('inline-flex', isForeign);
+            });
+            if (!isForeign) {
+                document.getElementById('fxExchangeRate').value = '1';
+                document.getElementById('fxConvertedHkd').value = '';
+                document.getElementById('fxListedForeign').value = '';
+            }
+            recalcReceiptTotals();
+        }
+
+        function resetExpenseForm() {
+            document.getElementById('editingReceiptId').value = '';
+            document.getElementById('expenseForm').reset();
+            document.getElementById('receiptPayment').value = 'Credit Card (7649)';
+            document.getElementById('receiptCurrency').value = 'HKD';
+            const today = getTodayYYYYMMDD();
+            document.getElementById('receiptDate').value = today.startsWith(state.selectedMonth) ? today : `${state.selectedMonth}-01`;
+            document.getElementById('expenseFormHeading').textContent = 'New Expense Receipt';
+            document.getElementById('saveExpenseBtn').textContent = 'Save Expense';
+            document.getElementById('cancelEditExpenseBtn').classList.add('hidden');
+            document.getElementById('lineItemsContainer').innerHTML = '';
+            updateExpenseCurrencyUI();
+            createLineItemRow();
+        }
+
+        function resetInflowForm() {
+            document.getElementById('editingInflowId').value = '';
+            document.getElementById('inflowForm').reset();
+            document.getElementById('inflowCurrency').value = 'HKD';
+            document.getElementById('inflowExchangeRate').value = '1';
+            const today = getTodayYYYYMMDD();
+            document.getElementById('inflowDate').value = today.startsWith(state.selectedMonth) ? today : `${state.selectedMonth}-01`;
+            document.getElementById('inflowFormHeading').textContent = 'Record Payment Received';
+            document.getElementById('saveInflowBtn').textContent = 'Save Inflow';
+            document.getElementById('cancelEditInflowBtn').classList.add('hidden');
+            updateInflowCurrencyUI();
+        }
+
+        function updateInflowCurrencyUI() {
+            const curr = document.getElementById('inflowCurrency').value;
+            const isForeign = curr !== 'HKD';
+            document.getElementById('inflowFxBox').classList.toggle('hidden', !isForeign);
+            if (!isForeign) document.getElementById('inflowExchangeRate').value = '1';
+            const amt = parseFloat(document.getElementById('inflowAmount').value) || 0;
+            const rate = isForeign ? (parseFloat(document.getElementById('inflowExchangeRate').value) || 1) : 1;
+            document.getElementById('inflowHkdPreview').textContent = formatMoney(amt * rate, 'HKD');
+        }
+
+        // ==========================================
+        // 7. History Rendering (Expenses & Inflows)
+        // ==========================================
+        function getFilteredCombinedHistory() {
+            const q = state.historySearch.trim().toLowerCase();
+            const items = [];
+
+            if (state.historyTypeFilter === 'ALL' || state.historyTypeFilter === 'EXPENSE') {
+                getMonthReceipts().forEach(r => {
+                    if (state.historyMethod !== 'ALL' && r.paymentMethod !== state.historyMethod) return;
+                    if (state.historyCategory !== 'ALL' && !(r.items || []).some(it => it.category === state.historyCategory)) return;
+                    if (q) {
+                        const hay = `${r.vendor || ''} ${r.notes || ''} ${r.paymentMethod || ''} ${(r.items || []).map(i => `${i.name} ${i.category}`).join(' ')}`.toLowerCase();
+                        if (!hay.includes(q)) return;
+                    }
+                    items.push({ recordType: 'EXPENSE', date: r.date || '', createdAt: r.createdAt || 0, data: r });
+                });
+            }
+
+            if (state.historyTypeFilter === 'ALL' || state.historyTypeFilter === 'INFLOW') {
+                getMonthInflows().forEach(inf => {
+                    if (state.historyMethod !== 'ALL' && inf.destination !== state.historyMethod) return;
+                    if (state.historyCategory !== 'ALL' && inf.category !== state.historyCategory) return;
+                    if (q) {
+                        const hay = `${inf.payer || ''} ${inf.category || ''} ${inf.destination || ''} ${inf.notes || ''}`.toLowerCase();
+                        if (!hay.includes(q)) return;
+                    }
+                    items.push({ recordType: 'INFLOW', date: inf.date || '', createdAt: inf.createdAt || 0, data: inf });
+                });
+            }
+
+            return items.sort((a, b) => (b.date !== a.date ? b.date.localeCompare(a.date) : b.createdAt - a.createdAt));
+        }
+
+        function renderHistory() {
+            const records = getFilteredCombinedHistory();
+            const listEl = document.getElementById('historyListContainer');
+            const tableWrap = document.getElementById('historyItemTableWrap');
+            const tbody = document.getElementById('historyItemTableBody');
+            const emptyEl = document.getElementById('historyEmptyState');
+
+            document.getElementById('historySummarySubtitle').textContent = `${records.length} record${records.length === 1 ? '' : 's'} shown`;
+
+            if (records.length === 0) {
+                listEl.innerHTML = '';
+                tbody.innerHTML = '';
+                listEl.classList.add('hidden');
+                tableWrap.classList.add('hidden');
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            if (state.historyViewMode === 'receipt') {
+                listEl.classList.remove('hidden');
+                tableWrap.classList.add('hidden');
+
+                listEl.innerHTML = records.map(rec => {
+                    if (rec.recordType === 'INFLOW') {
+                        const inf = rec.data;
+                        const isForeign = inf.currency && inf.currency !== 'HKD';
+                        return `
+                            <div class="p-4 sm:px-5 hover:bg-emerald-50/40 dark:hover:bg-emerald-500/5 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="flex items-start gap-3">
+                                    <span class="mt-0.5 w-6 h-6 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-sm flex-shrink-0">+</span>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-semibold text-sm">${escapeHTML(inf.payer)}</span>
+                                            <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(inf.date)}</span>
+                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">${escapeHTML(inf.category)}</span>
+                                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHTML(inf.destination)}</span>
+                                        </div>
+                                        ${inf.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${escapeHTML(inf.notes)}</p>` : ''}
+                                    </div>
+                                </div>
+                                <div class="flex items-center justify-between sm:justify-end gap-3 pl-9 sm:pl-0">
+                                    <div class="text-right">
+                                        <span class="text-base font-bold text-emerald-600 dark:text-emerald-400">+${formatMoney(inf.hkdAmount)}</span>
+                                        ${isForeign ? `<span class="block text-[11px] text-slate-400">${formatMoney(inf.amount, inf.currency)} @ ${Number(inf.exchangeRate || 1).toFixed(4)}</span>` : ''}
+                                    </div>
+                                    <div class="flex items-center gap-1">
+                                        <button type="button" data-edit-inflow="${inf.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600" title="Edit">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                                        </button>
+                                        <button type="button" data-delete-inflow="${inf.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600" title="Delete">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        const r = rec.data;
+                        const expanded = state.expandedReceipts.has(r.id);
+                        const isForeign = r.currency && r.currency !== 'HKD';
+                        return `
+                            <div class="p-4 sm:px-5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+                                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="flex items-start gap-2.5 cursor-pointer flex-1" data-toggle-expand="${r.id}">
+                                        <button type="button" class="mt-0.5 p-1 rounded-lg text-slate-400 transition-transform ${expanded ? 'rotate-90' : ''}">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+                                        </button>
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-semibold text-sm">${escapeHTML(r.vendor)}</span>
+                                                <span class="text-xs text-slate-500 dark:text-slate-400">${escapeHTML(r.date)}</span>
+                                                <span class="text-[11px] font-medium px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHTML(r.paymentMethod)}</span>
+                                                ${isForeign ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-brand-50 dark:bg-brand-500/15 text-brand-700 dark:text-brand-300">${escapeHTML(r.currency)} @ ${Number(r.exchangeRate || 1).toFixed(4)}</span>` : ''}
+                                            </div>
+                                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">${(r.items || []).length} item${(r.items || []).length === 1 ? '' : 's'}${r.notes ? ` · ${escapeHTML(r.notes)}` : ''}</p>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between sm:justify-end gap-3 pl-8 sm:pl-0">
+                                        <span class="text-base font-bold ${Number(r.totalHkd) < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}">${formatMoney(r.totalHkd)}</span>
+                                        <div class="flex items-center gap-1">
+                                            <button type="button" data-edit-receipt="${r.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-brand-600" title="Edit">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"/></svg>
+                                            </button>
+                                            <button type="button" data-delete-receipt="${r.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600" title="Delete">
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0"/></svg>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="${expanded ? 'block' : 'hidden'} mt-3 ml-8 pl-3 border-l-2 border-slate-200 dark:border-slate-700 space-y-1.5">
+                                    ${(r.items || []).map(it => `
+                                        <div class="flex items-center justify-between text-xs py-0.5">
+                                            <div class="flex items-center gap-2 min-w-0">
+                                                <span class="w-2 h-2 rounded-full flex-shrink-0" style="background-color:${getCategoryColor(it.category)}"></span>
+                                                <span class="font-medium truncate">${escapeHTML(it.name)}</span>
+                                                <span class="text-slate-400">(${escapeHTML(it.category)})</span>
+                                                ${it.isIsolatedHkd ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700">HKD only</span>' : ''}
+                                            </div>
+                                            <span class="font-semibold whitespace-nowrap pl-3 ${Number(it.hkdAmount) < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}">${formatMoney(it.hkdAmount)}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `;
+                    }
+                }).join('');
+            } else {
+                listEl.classList.add('hidden');
+                tableWrap.classList.remove('hidden');
+
+                const rows = [];
+                records.forEach(rec => {
+                    if (rec.recordType === 'INFLOW') {
+                        const inf = rec.data;
+                        rows.push(`
+                            <tr class="hover:bg-emerald-50/40 dark:hover:bg-emerald-500/5">
+                                <td class="py-2.5 px-4"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">Received</span></td>
+                                <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHTML(inf.date)}</td>
+                                <td class="py-2.5 px-4 font-medium">${escapeHTML(inf.payer)}</td>
+                                <td class="py-2.5 px-4 text-slate-500">${escapeHTML(inf.notes || '—')}</td>
+                                <td class="py-2.5 px-4 whitespace-nowrap">${escapeHTML(inf.category)}</td>
+                                <td class="py-2.5 px-4 text-xs text-slate-500 whitespace-nowrap">${escapeHTML(inf.destination)}</td>
+                                <td class="py-2.5 px-4 text-right font-semibold text-emerald-600 dark:text-emerald-400 whitespace-nowrap">+${formatMoney(inf.hkdAmount)}</td>
+                            </tr>
+                        `);
+                    } else {
+                        const r = rec.data;
+                        (r.items || []).forEach(it => {
+                            if (state.historyCategory !== 'ALL' && it.category !== state.historyCategory) return;
+                            rows.push(`
+                                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                                    <td class="py-2.5 px-4"><span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">Expense</span></td>
+                                    <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHTML(r.date)}</td>
+                                    <td class="py-2.5 px-4 font-medium">${escapeHTML(r.vendor)}</td>
+                                    <td class="py-2.5 px-4">${escapeHTML(it.name)}</td>
+                                    <td class="py-2.5 px-4 whitespace-nowrap">${escapeHTML(it.category)}</td>
+                                    <td class="py-2.5 px-4 text-xs text-slate-500 whitespace-nowrap">${escapeHTML(r.paymentMethod)}</td>
+                                    <td class="py-2.5 px-4 text-right font-semibold whitespace-nowrap ${Number(it.hkdAmount) < 0 ? 'text-emerald-600 dark:text-emerald-400' : ''}">${formatMoney(it.hkdAmount)}</td>
+                                </tr>
+                            `);
+                        });
+                    }
+                });
+                tbody.innerHTML = rows.join('');
+            }
+        }
+
+        // ==========================================
+        // 8. Credit Card (7649) Reconciliation Modal
+        // ==========================================
+        function setDefaultCycleDates() {
+            const [y, m] = state.selectedMonth.split('-').map(Number);
+            const lastDay = new Date(y, m, 0).getDate();
+            document.getElementById('cycleStartDate').value = `${state.selectedMonth}-01`;
+            document.getElementById('cycleEndDate').value = `${state.selectedMonth}-${String(lastDay).padStart(2, '0')}`;
+            renderCycleTransactions();
+        }
+
+        function renderCycleTransactions() {
+            const start = document.getElementById('cycleStartDate').value;
+            const end = document.getElementById('cycleEndDate').value;
+            const matches = state.receipts
+                .filter(r => r.paymentMethod === 'Credit Card (7649)' && r.date >= start && r.date <= end)
+                .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+            const sum = matches.reduce((s, r) => s + (Number(r.totalHkd) || 0), 0);
+            document.getElementById('cycleTotalAmount').textContent = formatMoney(sum);
+
+            const listEl = document.getElementById('cycleTransactionsList');
+            if (matches.length === 0) {
+                listEl.innerHTML = `<p class="text-slate-400 text-center py-4">No Card 7649 transactions in this cycle.</p>`;
+                return;
+            }
+            listEl.innerHTML = matches.map(r => `
+                <div class="py-2 flex items-center justify-between gap-2">
+                    <div>
+                        <span class="font-medium">${escapeHTML(r.vendor)}</span>
+                        <span class="text-slate-400 ml-1.5">${escapeHTML(r.date)}</span>
+                    </div>
+                    <span class="font-semibold">${formatMoney(r.totalHkd)}</span>
+                </div>
+            `).join('');
+        }
+
+        function renderCCModal() {
+            const ccCharges = getMonthReceipts().filter(r => r.paymentMethod === 'Credit Card (7649)').reduce((s, r) => s + (Number(r.totalHkd) || 0), 0);
+            const payments = getMonthCCPayments();
+            const ccPaid = payments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+            const remaining = ccCharges - ccPaid;
+
+            document.getElementById('modalCCCharges').textContent = formatMoney(ccCharges);
+            document.getElementById('modalCCPaid').textContent = formatMoney(ccPaid);
+            document.getElementById('modalCCRemaining').textContent = formatMoney(remaining);
+
+            const alreadyCarried = state.receipts.some(r => r.isLegacyCarryOver && r.carryOverFromMonth === state.selectedMonth);
+            const bar = document.getElementById('modalCarryOverBar');
+            if (remaining > 0.005 && !alreadyCarried) {
+                document.getElementById('modalNextMonthName').textContent = formatMonthDisplay(shiftMonth(state.selectedMonth, 1));
+                document.getElementById('carryOverBtn').textContent = `Carry Over ${formatMoney(remaining)}`;
+                bar.classList.remove('hidden');
+            } else {
+                bar.classList.add('hidden');
+            }
+
+            const payList = document.getElementById('ccPaymentsList');
+            payList.innerHTML = payments.sort((a, b) => (b.date || '').localeCompare(a.date || '')).map(p => `
+                <div class="flex items-center justify-between text-xs bg-white dark:bg-slate-900 px-2.5 py-1.5 rounded-lg border border-slate-200/70 dark:border-slate-700">
+                    <div>
+                        <span class="font-semibold text-emerald-600 dark:text-emerald-400">${formatMoney(p.amount)}</span>
+                        <span class="text-slate-400 ml-2">${escapeHTML(p.date)}</span>
+                        ${p.note ? `<span class="text-slate-600 dark:text-slate-300 ml-2">· ${escapeHTML(p.note)}</span>` : ''}
+                    </div>
+                    <button type="button" data-del-ccpay="${p.id}" class="text-slate-400 hover:text-rose-600 p-0.5" title="Delete Payment">&times;</button>
+                </div>
+            `).join('');
+
+            renderCycleTransactions();
+        }
+
+        // ==========================================
+        // 9. Yearly Overview & Manage Categories
+        // ==========================================
+        function switchMainTab(tab) {
+            state.activeMainTab = tab;
+            const isMonthly = tab === 'monthly';
+            document.getElementById('monthlyDashboardView').classList.toggle('hidden', !isMonthly);
+            document.getElementById('yearlyOverviewView').classList.toggle('hidden', isMonthly);
+
+            document.getElementById('tabMonthlyDashboard').className = isMonthly
+                ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all'
+                : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-all';
+
+            document.getElementById('tabYearlyOverview').className = !isMonthly
+                ? 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm transition-all'
+                : 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 transition-all';
+
+            if (!isMonthly) renderYearlyOverview();
+        }
+
+        function computeYearlyRows(year) {
+            const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            const rows = [];
+
+            for (let m = 1; m <= 12; m++) {
+                const yyyyMm = `${year}-${String(m).padStart(2, '0')}`;
+                const bal = state.monthlyBalances[yyyyMm];
+                const bankBalance = Number(bal?.bankBalance) || 0;
+                const fixedDeposit = Number(bal?.fixedDeposit) || 0;
+                const rewardCash = Number(bal?.rewardCash) || 0;
+
+                const monthReceipts = state.receipts.filter(r => (r.date || '').startsWith(yyyyMm));
+                const monthInflows = state.inflows.filter(i => (i.date || '').startsWith(yyyyMm));
+
+                const monthExpense = monthReceipts.reduce((s, r) => s + (Number(r.totalHkd) || 0), 0);
+                const monthReceived = monthInflows.reduce((s, i) => s + (Number(i.hkdAmount) || 0), 0);
+
+                const hasData = Boolean(bal && (bankBalance || fixedDeposit || rewardCash)) || monthReceipts.length > 0 || monthInflows.length > 0;
+                const rawAssets = bankBalance + fixedDeposit + rewardCash;
+                const endBalance = state.subtractExpenseFromBalance ? (rawAssets - monthExpense) : rawAssets;
+
+                rows.push({
+                    yyyyMm,
+                    label: monthNames[m - 1],
+                    bankBalance,
+                    fixedDeposit,
+                    rewardCash,
+                    monthExpense,
+                    monthReceived,
+                    endBalance,
+                    hasData
+                });
+            }
+            return rows;
+        }
+
+        function renderYearlyOverview() {
+            const y = state.selectedYear;
+            document.getElementById('prevYearLabel').textContent = String(y - 1);
+            document.getElementById('currentYearLabel').textContent = String(y);
+            document.getElementById('nextYearLabel').textContent = String(y + 1);
+            document.getElementById('yearlyTableYearLabel').textContent = String(y);
+
+            const rows = computeYearlyRows(y);
+            const recorded = rows.filter(r => r.hasData);
+
+            const ytdExpenses = rows.reduce((s, r) => s + r.monthExpense, 0);
+            const ytdReceived = rows.reduce((s, r) => s + r.monthReceived, 0);
+
+            document.getElementById('kpiYtdExpenses').textContent = formatMoney(ytdExpenses);
+            document.getElementById('kpiYtdExpensesSub').textContent = `${recorded.length} active month${recorded.length === 1 ? '' : 's'} in ${y}`;
+            document.getElementById('kpiYtdReceived').textContent = formatMoney(ytdReceived);
+
+            if (recorded.length > 0) {
+                const latest = recorded[recorded.length - 1];
+                const earliest = recorded[0];
+                const netChange = latest.endBalance - earliest.endBalance;
+
+                document.getElementById('kpiLatestEndBalance').textContent = formatMoney(latest.endBalance);
+                document.getElementById('kpiLatestEndBalanceSub').textContent = `As of ${latest.label} ${y}`;
+
+                const changeEl = document.getElementById('kpiNetFundsChange');
+                changeEl.textContent = (netChange > 0 ? '+' : '') + formatMoney(netChange);
+                changeEl.className = `text-2xl font-bold tracking-tight mt-2 ${netChange >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`;
+                document.getElementById('kpiNetFundsChangeSub').textContent = `${earliest.label} → ${latest.label} ${y}`;
+            } else {
+                document.getElementById('kpiLatestEndBalance').textContent = 'HK$0.00';
+                document.getElementById('kpiLatestEndBalanceSub').textContent = `No data recorded for ${y}`;
+                const changeEl = document.getElementById('kpiNetFundsChange');
+                changeEl.textContent = 'HK$0.00';
+                changeEl.className = 'text-2xl font-bold tracking-tight mt-2';
+                document.getElementById('kpiNetFundsChangeSub').textContent = 'Earliest vs. latest recorded month';
+            }
+
+            renderYearlyChart(rows);
+
+            // Render 12-Month Breakdown Table
+            let prevEndBalance = null;
+            document.getElementById('yearlyTableBody').innerHTML = rows.map(r => {
+                let momHtml = '<span class="text-slate-400">—</span>';
+                if (r.hasData && prevEndBalance !== null) {
+                    const diff = r.endBalance - prevEndBalance;
+                    const cls = diff >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400';
+                    momHtml = `<span class="font-semibold ${cls}">${diff > 0 ? '+' : ''}${formatMoney(diff)}</span>`;
+                }
+                if (r.hasData) prevEndBalance = r.endBalance;
+
+                const rowOpacity = r.hasData ? '' : 'opacity-55';
+                const isSelected = r.yyyyMm === state.selectedMonth ? 'bg-brand-50/50 dark:bg-brand-500/10' : '';
+
+                return `
+                    <tr data-jump-month="${r.yyyyMm}" class="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors ${rowOpacity} ${isSelected}">
+                        <td class="py-3 px-4 font-semibold whitespace-nowrap">
+                            ${r.label} ${y}
+                            ${r.yyyyMm === state.selectedMonth ? '<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-brand-100 dark:bg-brand-500/20 text-brand-700 dark:text-brand-300">Active</span>' : ''}
+                        </td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${formatMoney(r.bankBalance)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${formatMoney(r.fixedDeposit)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${formatMoney(r.rewardCash)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap text-rose-600 dark:text-rose-400">${formatMoney(r.monthExpense)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap text-emerald-600 dark:text-emerald-400">${formatMoney(r.monthReceived)}</td>
+                        <td class="py-3 px-4 text-right font-bold whitespace-nowrap">${formatMoney(r.endBalance)}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">${momHtml}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderYearlyChart(rows) {
+            if (yearlyChartInstance) { yearlyChartInstance.destroy(); yearlyChartInstance = null; }
+            const canvas = document.getElementById('yearlyFundsChart');
+            const textColor = state.isDark ? '#cbd5e1' : '#475569';
+            const gridColor = state.isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.2)';
+            const labels = rows.map(r => r.label);
+            const isStacked = state.yearlyChartMode === 'stacked';
+
+            const datasets = isStacked ? [
+                {
+                    type: 'bar',
+                    label: 'Bank Account Balance',
+                    data: rows.map(r => r.bankBalance),
+                    backgroundColor: '#3b82f6',
+                    stack: 'assets',
+                    borderRadius: 3
+                },
+                {
+                    type: 'bar',
+                    label: 'Fixed Deposit',
+                    data: rows.map(r => r.fixedDeposit),
+                    backgroundColor: '#10b981',
+                    stack: 'assets',
+                    borderRadius: 3
+                },
+                {
+                    type: 'bar',
+                    label: 'HSBC RewardCash',
+                    data: rows.map(r => r.rewardCash),
+                    backgroundColor: '#f59e0b',
+                    stack: 'assets',
+                    borderRadius: 3
+                },
+                {
+                    type: 'bar',
+                    label: 'Total Month Expense',
+                    data: rows.map(r => r.monthExpense),
+                    backgroundColor: 'rgba(244, 63, 94, 0.75)',
+                    stack: 'expense',
+                    borderRadius: 3
+                },
+                {
+                    type: 'line',
+                    label: 'End Balance (Available Funds)',
+                    data: rows.map(r => r.endBalance),
+                    borderColor: '#6366f1',
+                    backgroundColor: '#6366f1',
+                    borderWidth: 2.5,
+                    pointRadius: 4,
+                    tension: 0.25,
+                    fill: false
+                }
+            ] : [
+                {
+                    type: 'line',
+                    label: 'End Balance (Available Funds)',
+                    data: rows.map(r => r.endBalance),
+                    borderColor: '#6366f1',
+                    backgroundColor: '#6366f1',
+                    borderWidth: 3,
+                    pointRadius: 4,
+                    tension: 0.25
+                },
+                {
+                    type: 'line',
+                    label: 'Bank Account Balance',
+                    data: rows.map(r => r.bankBalance),
+                    borderColor: '#3b82f6',
+                    backgroundColor: '#3b82f6',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    tension: 0.25
+                },
+                {
+                    type: 'line',
+                    label: 'Fixed Deposit',
+                    data: rows.map(r => r.fixedDeposit),
+                    borderColor: '#10b981',
+                    backgroundColor: '#10b981',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    tension: 0.25
+                },
+                {
+                    type: 'line',
+                    label: 'HSBC RewardCash',
+                    data: rows.map(r => r.rewardCash),
+                    borderColor: '#f59e0b',
+                    backgroundColor: '#f59e0b',
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    tension: 0.25
+                },
+                {
+                    type: 'line',
+                    label: 'Total Month Expense',
+                    data: rows.map(r => r.monthExpense),
+                    borderColor: '#f43f5e',
+                    backgroundColor: '#f43f5e',
+                    borderDash: [5, 5],
+                    borderWidth: 2,
+                    pointRadius: 3,
+                    tension: 0.25
+                }
+            ];
+
+            yearlyChartInstance = new Chart(canvas, {
+                data: { labels, datasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: textColor, boxWidth: 12, usePointStyle: true, padding: 14, font: { size: 11 } }
+                        },
+                        tooltip: {
+                            callbacks: { label: (ctx) => ` ${ctx.dataset.label}: ${formatMoney(ctx.raw)}` }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: isStacked, grid: { display: false }, ticks: { color: textColor, font: { size: 11 } } },
+                        y: { stacked: isStacked, grid: { color: gridColor }, ticks: { color: textColor, font: { size: 11 }, callback: v => `HK$${v.toLocaleString()}` } }
+                    }
+                }
+            });
+        }
+
+        function renderManageCategoriesList() {
+            const arr = state.manageCatTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+            document.getElementById('modalCategoriesList').innerHTML = arr.map(cat => `
+                <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 text-xs">
+                    <span class="font-medium truncate">${escapeHTML(cat)}</span>
+                    <div class="flex items-center gap-1">
+                        <button type="button" data-rename-cat="${escapeHTML(cat)}" class="p-1 text-slate-400 hover:text-brand-600" title="Rename">Edit</button>
+                        <button type="button" data-delete-cat="${escapeHTML(cat)}" class="p-1 text-slate-400 hover:text-rose-600" title="Delete">Delete</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderAll() {
+            document.getElementById('globalMonthInput').value = state.selectedMonth;
+            syncBalanceInputsFromState();
+            renderOverview();
+            renderHistory();
+            if (state.activeMainTab === 'yearly') renderYearlyOverview();
+        }
+
+        // ==========================================
+        // 10. Event Listeners
+        // ==========================================
+        // Top-Level View Switcher & Yearly Overview Events
+        document.getElementById('tabMonthlyDashboard').addEventListener('click', () => switchMainTab('monthly'));
+        document.getElementById('tabYearlyOverview').addEventListener('click', () => {
+            state.selectedYear = Number(state.selectedMonth.slice(0, 4));
+            switchMainTab('yearly');
+        });
+        document.getElementById('prevYearBtn').addEventListener('click', () => { state.selectedYear -= 1; renderYearlyOverview(); });
+        document.getElementById('nextYearBtn').addEventListener('click', () => { state.selectedYear += 1; renderYearlyOverview(); });
+
+        document.getElementById('yearlyChartStackedBtn').addEventListener('click', () => {
+            state.yearlyChartMode = 'stacked';
+            document.getElementById('yearlyChartStackedBtn').className = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+            document.getElementById('yearlyChartLineBtn').className = 'px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400';
+            renderYearlyOverview();
+        });
+        document.getElementById('yearlyChartLineBtn').addEventListener('click', () => {
+            state.yearlyChartMode = 'line';
+            document.getElementById('yearlyChartLineBtn').className = 'px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+            document.getElementById('yearlyChartStackedBtn').className = 'px-3 py-1.5 rounded-lg text-slate-500 dark:text-slate-400';
+            renderYearlyOverview();
+        });
+
+        document.getElementById('yearlyTableBody').addEventListener('click', (e) => {
+            const tr = e.target.closest('[data-jump-month]');
+            if (!tr) return;
+            state.selectedMonth = tr.dataset.jumpMonth;
+            switchMainTab('monthly');
+            renderAll();
+        });
+
+        // Global Month Navigation
+        document.getElementById('prevMonthBtn').addEventListener('click', () => { state.selectedMonth = shiftMonth(state.selectedMonth, -1); renderAll(); });
+        document.getElementById('nextMonthBtn').addEventListener('click', () => { state.selectedMonth = shiftMonth(state.selectedMonth, 1); renderAll(); });
+        document.getElementById('todayMonthBtn').addEventListener('click', () => { state.selectedMonth = getTodayYYYYMM(); renderAll(); });
+        document.getElementById('globalMonthInput').addEventListener('change', (e) => { if (e.target.value) { state.selectedMonth = e.target.value; renderAll(); } });
+
+        // Theme Toggle
+        document.getElementById('themeToggleBtn').addEventListener('click', () => {
+            state.isDark = !state.isDark;
+            document.documentElement.classList.toggle('dark', state.isDark);
+            renderOverview();
+            if (state.activeMainTab === 'yearly') renderYearlyOverview();
+        });
+
+        // Close Modals
+        document.querySelectorAll('[data-close-modal]').forEach(btn => {
+            btn.addEventListener('click', () => closeModal(btn.dataset.closeModal));
+        });
+
+        // Per-Month Balances Auto-Save
+        document.querySelectorAll('.balance-input').forEach(inp => {
+            inp.addEventListener('input', () => {
+                clearTimeout(balanceSaveTimer);
+                balanceSaveTimer = setTimeout(saveCurrentMonthBalances, 450);
+            });
+        });
+
+        document.getElementById('subtractExpenseToggle').addEventListener('change', async (e) => {
+            state.subtractExpenseFromBalance = e.target.checked;
+            renderOverview();
+            await savePreferences();
+        });
+
+        // Expense Form Events
+        document.getElementById('receiptCurrency').addEventListener('change', updateExpenseCurrencyUI);
+        document.getElementById('addLineItemBtn').addEventListener('click', () => createLineItemRow());
+        document.getElementById('cancelEditExpenseBtn').addEventListener('click', resetExpenseForm);
+
+        function updateImpliedFx() {
+            const hkd = parseFloat(document.getElementById('fxConvertedHkd').value);
+            const fgn = parseFloat(document.getElementById('fxListedForeign').value);
+            if (hkd > 0 && fgn > 0) {
+                document.getElementById('fxExchangeRate').value = (hkd / fgn).toFixed(6);
+                recalcReceiptTotals();
+            }
+        }
+        document.getElementById('fxConvertedHkd').addEventListener('input', updateImpliedFx);
+        document.getElementById('fxListedForeign').addEventListener('input', updateImpliedFx);
+        document.getElementById('fxExchangeRate').addEventListener('input', recalcReceiptTotals);
+
+        document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const currency = document.getElementById('receiptCurrency').value;
+            const isForeign = currency !== 'HKD';
+            const exchangeRate = isForeign ? (parseFloat(document.getElementById('fxExchangeRate').value) || 1) : 1;
+
+            const items = [];
+            let totalHkd = 0;
+            document.querySelectorAll('.line-item-row').forEach(row => {
+                const name = row.querySelector('.line-item-name').value.trim();
+                const category = row.querySelector('.line-item-category').value;
+                const amount = parseFloat(row.querySelector('.line-item-amount').value);
+                const isIsolatedHkd = isForeign && row.querySelector('.line-item-isolate').checked;
+                if (!name || isNaN(amount)) return;
+                const hkdAmount = Number(((isForeign && !isIsolatedHkd) ? (amount * exchangeRate) : amount).toFixed(2));
+                items.push({ name, category, amount, isIsolatedHkd, hkdAmount });
+                totalHkd += hkdAmount;
+            });
+
+            if (!items.length) { showToast('Add at least one valid item.', 'error'); return; }
+
+            const dateVal = document.getElementById('receiptDate').value;
+            const payload = {
+                date: dateVal,
+                vendor: document.getElementById('receiptVendor').value.trim(),
+                paymentMethod: document.getElementById('receiptPayment').value,
+                currency,
+                exchangeRate,
+                notes: document.getElementById('receiptNotes').value.trim(),
+                items,
+                totalHkd: Number(totalHkd.toFixed(2)),
+                updatedAt: Date.now()
+            };
+
+            const editId = document.getElementById('editingReceiptId').value;
+            try {
+                if (db && currentUser) {
+                    if (editId) {
+                        await updateDoc(userDoc('receipts', editId), payload);
+                        showToast('Expense updated.');
+                    } else {
+                        payload.createdAt = Date.now();
+                        await addDoc(userCol('receipts'), payload);
+                        showToast('Expense saved.');
+                    }
+                } else {
+                    if (editId) {
+                        const idx = state.receipts.findIndex(r => r.id === editId);
+                        if (idx !== -1) state.receipts[idx] = { ...state.receipts[idx], ...payload };
+                    } else {
+                        state.receipts.push({ id: crypto.randomUUID(), createdAt: Date.now(), ...payload });
+                    }
+                    populateDatalists();
+                    showToast(editId ? 'Expense updated.' : 'Expense saved.');
+                }
+                if (dateVal && dateVal.slice(0, 7) !== state.selectedMonth) state.selectedMonth = dateVal.slice(0, 7);
+                resetExpenseForm();
+                renderAll();
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save expense.', 'error');
+            }
+        });
+
+        // Inflow Form Events
+        document.getElementById('inflowCurrency').addEventListener('change', updateInflowCurrencyUI);
+        document.getElementById('inflowAmount').addEventListener('input', updateInflowCurrencyUI);
+        document.getElementById('inflowExchangeRate').addEventListener('input', updateInflowCurrencyUI);
+        document.getElementById('cancelEditInflowBtn').addEventListener('click', resetInflowForm);
+
+        document.getElementById('inflowForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const currency = document.getElementById('inflowCurrency').value;
+            const isForeign = currency !== 'HKD';
+            const exchangeRate = isForeign ? (parseFloat(document.getElementById('inflowExchangeRate').value) || 1) : 1;
+            const amount = parseFloat(document.getElementById('inflowAmount').value);
+            if (isNaN(amount) || amount <= 0) return;
+
+            const dateVal = document.getElementById('inflowDate').value;
+            const payload = {
+                date: dateVal,
+                payer: document.getElementById('inflowPayer').value.trim(),
+                category: document.getElementById('inflowCategory').value,
+                destination: document.getElementById('inflowDestination').value,
+                currency,
+                exchangeRate,
+                amount,
+                hkdAmount: Number((amount * exchangeRate).toFixed(2)),
+                notes: document.getElementById('inflowNotes').value.trim(),
+                updatedAt: Date.now()
+            };
+
+            const editId = document.getElementById('editingInflowId').value;
+            try {
+                if (db && currentUser) {
+                    if (editId) {
+                        await updateDoc(userDoc('inflows', editId), payload);
+                        showToast('Payment received updated.');
+                    } else {
+                        payload.createdAt = Date.now();
+                        await addDoc(userCol('inflows'), payload);
+                        showToast('Payment received saved.');
+                    }
+                } else {
+                    if (editId) {
+                        const idx = state.inflows.findIndex(i => i.id === editId);
+                        if (idx !== -1) state.inflows[idx] = { ...state.inflows[idx], ...payload };
+                    } else {
+                        state.inflows.push({ id: crypto.randomUUID(), createdAt: Date.now(), ...payload });
+                    }
+                    populateDatalists();
+                    showToast(editId ? 'Payment received updated.' : 'Payment received saved.');
+                }
+                if (dateVal && dateVal.slice(0, 7) !== state.selectedMonth) state.selectedMonth = dateVal.slice(0, 7);
+                resetInflowForm();
+                renderAll();
+            } catch (err) {
+                console.error(err);
+                showToast('Failed to save inflow.', 'error');
+            }
+        });
+
+        // Credit Card (7649) Modal Events
+        document.getElementById('openCC7649ModalBtn').addEventListener('click', () => {
+            document.getElementById('ccPayDate').value = getTodayYYYYMMDD();
+            setDefaultCycleDates();
+            renderCCModal();
+            openModal('cc7649Modal');
+        });
+        document.getElementById('cycleStartDate').addEventListener('change', renderCycleTransactions);
+        document.getElementById('cycleEndDate').addEventListener('change', renderCycleTransactions);
+
+        document.getElementById('ccPaymentForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('ccPayAmount').value);
+            if (isNaN(amount) || amount <= 0) return;
+            const payload = {
+                month: state.selectedMonth,
+                date: document.getElementById('ccPayDate').value,
+                amount,
+                note: document.getElementById('ccPayNote').value.trim(),
+                createdAt: Date.now()
+            };
+            try {
+                if (db && currentUser) {
+                    await addDoc(userCol('ccPayments'), payload);
+                } else {
+                    state.ccPayments.push({ id: crypto.randomUUID(), ...payload });
+                    renderOverview();
+                    renderCCModal();
+                }
+                document.getElementById('ccPayAmount').value = '';
+                document.getElementById('ccPayNote').value = '';
+                showToast(`Recorded ${formatMoney(amount)} bill payment.`);
+            } catch (err) { console.error(err); showToast('Failed to record payment.', 'error'); }
+        });
+
+        document.getElementById('ccPaymentsList').addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-del-ccpay]');
+            if (!btn) return;
+            const id = btn.dataset.delCcpay;
+            try {
+                if (db && currentUser) {
+                    await deleteDoc(userDoc('ccPayments', id));
+                } else {
+                    state.ccPayments = state.ccPayments.filter(p => p.id !== id);
+                    renderOverview();
+                    renderCCModal();
+                }
+                showToast('Payment deleted.');
+            } catch (err) { console.error(err); }
+        });
+
+        document.getElementById('carryOverBtn').addEventListener('click', async () => {
+            const ccCharges = getMonthReceipts().filter(r => r.paymentMethod === 'Credit Card (7649)').reduce((s, r) => s + (Number(r.totalHkd) || 0), 0);
+            const ccPaid = getMonthCCPayments().reduce((s, p) => s + (Number(p.amount) || 0), 0);
+            const remaining = Number((ccCharges - ccPaid).toFixed(2));
+            if (remaining <= 0) return;
+
+            const nextMonth = shiftMonth(state.selectedMonth, 1);
+            const prevName = formatMonthDisplay(state.selectedMonth);
+            const payload = {
+                date: `${nextMonth}-01`,
+                vendor: 'Credit Card (7649) Carry-Over',
+                paymentMethod: 'Credit Card (7649)',
+                currency: 'HKD',
+                exchangeRate: 1,
+                notes: `Unpaid balance carried over from ${prevName}`,
+                isLegacyCarryOver: true,
+                carryOverFromMonth: state.selectedMonth,
+                items: [{
+                    name: `Legacy Balance from ${prevName}`,
+                    category: 'Legacy Expense',
+                    amount: remaining,
+                    isIsolatedHkd: false,
+                    hkdAmount: remaining
+                }],
+                totalHkd: remaining,
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            };
+
+            try {
+                if (db && currentUser) {
+                    await addDoc(userCol('receipts'), payload);
+                } else {
+                    state.receipts.push({ id: crypto.randomUUID(), ...payload });
+                    renderAll();
+                    renderCCModal();
+                }
+                showToast(`Carried over ${formatMoney(remaining)} to ${formatMonthDisplay(nextMonth)}.`);
+            } catch (err) { console.error(err); showToast('Carry-over failed.', 'error'); }
+        });
+
+        // History Filters & Actions
+        document.querySelectorAll('.type-filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.historyTypeFilter = btn.dataset.typeFilter;
+                document.querySelectorAll('.type-filter-btn').forEach(b => {
+                    const active = b.dataset.typeFilter === state.historyTypeFilter;
+                    b.className = active
+                        ? 'type-filter-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
+                        : 'type-filter-btn px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+                });
+                renderHistory();
+            });
+        });
+
+        document.getElementById('viewModeReceiptBtn').addEventListener('click', () => {
+            state.historyViewMode = 'receipt';
+            document.getElementById('viewModeReceiptBtn').className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+            document.getElementById('viewModeItemBtn').className = 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+            renderHistory();
+        });
+        document.getElementById('viewModeItemBtn').addEventListener('click', () => {
+            state.historyViewMode = 'item';
+            document.getElementById('viewModeItemBtn').className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm';
+            document.getElementById('viewModeReceiptBtn').className = 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400';
+            renderHistory();
+        });
+
+        document.getElementById('historySearch').addEventListener('input', (e) => { state.historySearch = e.target.value; renderHistory(); });
+        document.getElementById('historyCategoryFilter').addEventListener('change', (e) => { state.historyCategory = e.target.value; renderHistory(); });
+        document.getElementById('historyMethodFilter').addEventListener('change', (e) => { state.historyMethod = e.target.value; renderHistory(); });
+
+        document.getElementById('historyListContainer').addEventListener('click', (e) => {
+            const exp = e.target.closest('[data-toggle-expand]');
+            if (exp) {
+                const id = exp.dataset.toggleExpand;
+                state.expandedReceipts.has(id) ? state.expandedReceipts.delete(id) : state.expandedReceipts.add(id);
+                renderHistory();
+                return;
+            }
+
+            const editRec = e.target.closest('[data-edit-receipt]');
+            if (editRec) {
+                const r = state.receipts.find(x => x.id === editRec.dataset.editReceipt);
+                if (!r) return;
+                switchEntryTab('expense');
+                document.getElementById('editingReceiptId').value = r.id;
+                document.getElementById('receiptDate').value = r.date;
+                document.getElementById('receiptVendor').value = r.vendor || '';
+                document.getElementById('receiptPayment').value = r.paymentMethod || 'Credit Card (7649)';
+                document.getElementById('receiptCurrency').value = r.currency || 'HKD';
+                document.getElementById('fxExchangeRate').value = r.exchangeRate || 1;
+                document.getElementById('receiptNotes').value = r.notes || '';
+                document.getElementById('expenseFormHeading').textContent = 'Edit Expense Receipt';
+                document.getElementById('saveExpenseBtn').textContent = 'Update Expense';
+                document.getElementById('cancelEditExpenseBtn').classList.remove('hidden');
+                document.getElementById('lineItemsContainer').innerHTML = '';
+                updateExpenseCurrencyUI();
+                (r.items || []).forEach(it => createLineItemRow(it));
+                if (!(r.items || []).length) createLineItemRow();
+                recalcReceiptTotals();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            const delRec = e.target.closest('[data-delete-receipt]');
+            if (delRec) {
+                const id = delRec.dataset.deleteReceipt;
+                document.getElementById('deleteConfirmTitle').textContent = 'Delete Expense Receipt';
+                document.getElementById('deleteConfirmMessage').textContent = 'Permanently delete this receipt and all of its line items?';
+                state.pendingDeleteAction = async () => {
+                    if (db && currentUser) await deleteDoc(userDoc('receipts', id));
+                    else { state.receipts = state.receipts.filter(r => r.id !== id); renderAll(); }
+                    showToast('Receipt deleted.');
+                };
+                openModal('deleteConfirmModal');
+                return;
+            }
+
+            const editInf = e.target.closest('[data-edit-inflow]');
+            if (editInf) {
+                const inf = state.inflows.find(x => x.id === editInf.dataset.editInflow);
+                if (!inf) return;
+                switchEntryTab('inflow');
+                document.getElementById('editingInflowId').value = inf.id;
+                document.getElementById('inflowDate').value = inf.date;
+                document.getElementById('inflowPayer').value = inf.payer || '';
+                document.getElementById('inflowCategory').value = inf.category || state.incomeCategories[0];
+                document.getElementById('inflowDestination').value = inf.destination || 'Bank Account';
+                document.getElementById('inflowCurrency').value = inf.currency || 'HKD';
+                document.getElementById('inflowExchangeRate').value = inf.exchangeRate || 1;
+                document.getElementById('inflowAmount').value = inf.amount || '';
+                document.getElementById('inflowNotes').value = inf.notes || '';
+                document.getElementById('inflowFormHeading').textContent = 'Edit Payment Received';
+                document.getElementById('saveInflowBtn').textContent = 'Update Inflow';
+                document.getElementById('cancelEditInflowBtn').classList.remove('hidden');
+                updateInflowCurrencyUI();
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+
+            const delInf = e.target.closest('[data-delete-inflow]');
+            if (delInf) {
+                const id = delInf.dataset.deleteInflow;
+                document.getElementById('deleteConfirmTitle').textContent = 'Delete Payment Received';
+                document.getElementById('deleteConfirmMessage').textContent = 'Permanently delete this inflow record?';
+                state.pendingDeleteAction = async () => {
+                    if (db && currentUser) await deleteDoc(userDoc('inflows', id));
+                    else { state.inflows = state.inflows.filter(i => i.id !== id); renderAll(); }
+                    showToast('Inflow deleted.');
+                };
+                openModal('deleteConfirmModal');
+            }
+        });
+
+        document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
+            if (state.pendingDeleteAction) {
+                try { await state.pendingDeleteAction(); } catch (err) { console.error(err); }
+                state.pendingDeleteAction = null;
+            }
+            closeModal('deleteConfirmModal');
+        });
+
+        // Manage Categories Modal Events
+        document.getElementById('openManageCategoriesBtn').addEventListener('click', () => {
+            renderManageCategoriesList();
+            openModal('manageCategoriesModal');
+        });
+
+        function switchManageCatTab(tab) {
+            state.manageCatTab = tab;
+            const isExp = tab === 'expense';
+            document.getElementById('catTabExpense').className = isExp ? 'flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'flex-1 py-1.5 rounded-lg text-slate-500 dark:text-slate-400';
+            document.getElementById('catTabIncome').className = !isExp ? 'flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm' : 'flex-1 py-1.5 rounded-lg text-slate-500 dark:text-slate-400';
+            renderManageCategoriesList();
+        }
+        document.getElementById('catTabExpense').addEventListener('click', () => switchManageCatTab('expense'));
+        document.getElementById('catTabIncome').addEventListener('click', () => switchManageCatTab('income'));
+
+        document.getElementById('addCategoryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('newCategoryInput').value.trim();
+            if (!name) return;
+            const arr = state.manageCatTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+            if (arr.some(c => c.toLowerCase() === name.toLowerCase())) { showToast('Category already exists.', 'error'); return; }
+            arr.push(name);
+            arr.sort((a, b) => a.localeCompare(b));
+            document.getElementById('newCategoryInput').value = '';
+            populateCategorySelects();
+            renderManageCategoriesList();
+            await savePreferences();
+            showToast(`Added "${name}".`);
+        });
+
+        document.getElementById('modalCategoriesList').addEventListener('click', (e) => {
+            const ren = e.target.closest('[data-rename-cat]');
+            if (ren) {
+                document.getElementById('renameOldCat').value = ren.dataset.renameCat;
+                document.getElementById('renameNewCat').value = ren.dataset.renameCat;
+                openModal('renameCategoryModal');
+                return;
+            }
+            const del = e.target.closest('[data-delete-cat]');
+            if (del) {
+                const cat = del.dataset.deleteCat;
+                const arrKey = state.manageCatTab === 'expense' ? 'expenseCategories' : 'incomeCategories';
+                if (state[arrKey].length <= 1) { showToast('Keep at least one category.', 'error'); return; }
+                document.getElementById('deleteConfirmTitle').textContent = 'Delete Category';
+                document.getElementById('deleteConfirmMessage').textContent = `Remove "${cat}" from your list?`;
+                state.pendingDeleteAction = async () => {
+                    state[arrKey] = state[arrKey].filter(c => c !== cat);
+                    populateCategorySelects();
+                    renderManageCategoriesList();
+                    await savePreferences();
+                    showToast(`Removed "${cat}".`);
+                };
+                openModal('deleteConfirmModal');
+            }
+        });
+
+        document.getElementById('renameCategoryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const oldName = document.getElementById('renameOldCat').value;
+            const newName = document.getElementById('renameNewCat').value.trim();
+            const arr = state.manageCatTab === 'expense' ? state.expenseCategories : state.incomeCategories;
+            if (!newName || oldName === newName) { closeModal('renameCategoryModal'); return; }
+            if (arr.some(c => c.toLowerCase() === newName.toLowerCase())) { showToast('Category already exists.', 'error'); return; }
+            const idx = arr.indexOf(oldName);
+            if (idx !== -1) arr[idx] = newName;
+            arr.sort((a, b) => a.localeCompare(b));
+            populateCategorySelects();
+            renderManageCategoriesList();
+            await savePreferences();
+            closeModal('renameCategoryModal');
+            showToast(`Renamed to "${newName}".`);
+        });
+
+        // Combined CSV Export
+        document.getElementById('exportCsvBtn').addEventListener('click', () => {
+            const receipts = getMonthReceipts();
+            const inflows = getMonthInflows();
+            if (!receipts.length && !inflows.length) {
+                showToast('No records to export for this month.', 'error');
+                return;
+            }
+            const headers = [
+                'Type', 'Receipt ID', 'Date', 'Vendor / Payer', 'Item / Notes',
+                'Category', 'Payment Method / Destination', 'Currency',
+                'Original Amount', 'Exchange Rate', 'HKD Amount'
+            ];
+            const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+            const rows = [];
+
+            receipts.forEach(r => {
+                (r.items || []).forEach(it => {
+                    rows.push([
+                        esc('Expense'),
+                        esc(r.id),
+                        esc(r.date),
+                        esc(r.vendor),
+                        esc(it.name + (r.notes ? ` (${r.notes})` : '')),
+                        esc(it.category),
+                        esc(r.paymentMethod),
+                        esc(it.isIsolatedHkd ? 'HKD' : (r.currency || 'HKD')),
+                        it.amount,
+                        it.isIsolatedHkd ? 1 : (r.exchangeRate || 1),
+                        Number(it.hkdAmount || 0).toFixed(2)
+                    ].join(','));
+                });
+            });
+
+            inflows.forEach(inf => {
+                rows.push([
+                    esc('Payment Received'),
+                    esc(inf.id),
+                    esc(inf.date),
+                    esc(inf.payer),
+                    esc(inf.notes || ''),
+                    esc(inf.category),
+                    esc(inf.destination),
+                    esc(inf.currency || 'HKD'),
+                    inf.amount,
+                    inf.exchangeRate || 1,
+                    Number(inf.hkdAmount || 0).toFixed(2)
+                ].join(','));
+            });
+
+            const blob = new Blob([[headers.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `SpendFlow_${state.selectedMonth}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast(`Exported ${rows.length} rows to CSV.`);
+        });
+
+        // Google Sign-In & Sign-Out Events
+        document.getElementById('googleSignInBtn').addEventListener('click', async () => {
+            if (!auth) return;
+            const provider = new GoogleAuthProvider();
+            try {
+                await signInWithPopup(auth, provider);
+            } catch (err) {
+                // Fallback to redirect on iPad Safari / popup-blocked environments
+                if (err.code === 'auth/popup-blocked' || err.code === 'auth/popup-closed-by-user' || err.code === 'auth/operation-not-supported-in-this-environment') {
+                    try { await signInWithRedirect(auth, provider); } catch (e2) { showAuthGate('signin', e2.message); }
+                } else {
+                    showAuthGate('signin', err.message || 'Sign-in failed.');
+                }
+            }
+        });
+
+        document.getElementById('signOutBtn').addEventListener('click', async () => {
+            if (auth) await signOut(auth);
+        });
+
+        // Backup & Restore (JSON) Events
+        document.getElementById('openBackupModalBtn').addEventListener('click', () => {
+            pendingRestoreData = null;
+            document.getElementById('restoreFileInput').value = '';
+            document.getElementById('restorePreviewBox').classList.add('hidden');
+            openModal('backupRestoreModal');
+        });
+
+        document.getElementById('downloadBackupBtn').addEventListener('click', () => {
+            const snapshot = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                receipts: state.receipts,
+                inflows: state.inflows,
+                ccPayments: state.ccPayments,
+                monthlyBalances: state.monthlyBalances,
+                expenseCategories: state.expenseCategories,
+                incomeCategories: state.incomeCategories,
+                subtractExpenseFromBalance: state.subtractExpenseFromBalance
+            };
+            const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `spendflow-backup-${getTodayYYYYMMDD()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Full JSON backup downloaded.');
+        });
+
+        document.getElementById('restoreFileInput').addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const data = JSON.parse(reader.result);
+                    if (!data || !Array.isArray(data.receipts) || !Array.isArray(data.inflows)) {
+                        showToast('Invalid SpendFlow backup file.', 'error');
+                        return;
+                    }
+                    pendingRestoreData = data;
+                    const balCount = data.monthlyBalances ? Object.keys(data.monthlyBalances).length : 0;
+                    const ccCount = Array.isArray(data.ccPayments) ? data.ccPayments.length : 0;
+                    document.getElementById('restoreSummaryList').innerHTML = `
+                        <li><strong>${data.receipts.length}</strong> expense receipts</li>
+                        <li><strong>${data.inflows.length}</strong> payments received (inflows)</li>
+                        <li><strong>${ccCount}</strong> Card 7649 bill payments</li>
+                        <li><strong>${balCount}</strong> monthly balance snapshots</li>
+                    `;
+                    document.getElementById('restorePreviewBox').classList.remove('hidden');
+                } catch {
+                    showToast('Could not parse JSON file.', 'error');
+                }
+            };
+            reader.readAsText(file);
+        });
+
+        document.getElementById('confirmRestoreBtn').addEventListener('click', async () => {
+            if (!pendingRestoreData) return;
+            const data = pendingRestoreData;
+            const btn = document.getElementById('confirmRestoreBtn');
+            btn.disabled = true;
+            btn.textContent = 'Restoring...';
+
+            try {
+                if (db && currentUser) {
+                    const ops = [];
+                    (data.receipts || []).forEach(r => {
+                        const { id, ...rest } = r;
+                        ops.push(setDoc(userDoc('receipts', id || crypto.randomUUID()), rest, { merge: true }));
+                    });
+                    (data.inflows || []).forEach(inf => {
+                        const { id, ...rest } = inf;
+                        ops.push(setDoc(userDoc('inflows', id || crypto.randomUUID()), rest, { merge: true }));
+                    });
+                    (data.ccPayments || []).forEach(p => {
+                        const { id, ...rest } = p;
+                        ops.push(setDoc(userDoc('ccPayments', id || crypto.randomUUID()), rest, { merge: true }));
+                    });
+                    if (data.monthlyBalances && typeof data.monthlyBalances === 'object') {
+                        Object.entries(data.monthlyBalances).forEach(([month, val]) => {
+                            ops.push(setDoc(userDoc('monthlyBalances', month), val, { merge: true }));
+                        });
+                    }
+                    ops.push(setDoc(userDoc('settings', 'preferences'), {
+                        expenseCategories: data.expenseCategories || state.expenseCategories,
+                        incomeCategories: data.incomeCategories || state.incomeCategories,
+                        subtractExpenseFromBalance: typeof data.subtractExpenseFromBalance === 'boolean' ? data.subtractExpenseFromBalance : state.subtractExpenseFromBalance
+                    }, { merge: true }));
+                    await Promise.all(ops);
+                } else {
+                    state.receipts = data.receipts || [];
+                    state.inflows = data.inflows || [];
+                    state.ccPayments = data.ccPayments || [];
+                    state.monthlyBalances = data.monthlyBalances || {};
+                    if (data.expenseCategories) state.expenseCategories = data.expenseCategories;
+                    if (data.incomeCategories) state.incomeCategories = data.incomeCategories;
+                    populateCategorySelects();
+                    renderAll();
+                }
+                closeModal('backupRestoreModal');
+                showToast('Backup restored successfully!');
+            } catch (err) {
+                console.error(err);
+                showToast('Restore failed. Check console.', 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Confirm & Restore to Cloud';
+            }
+        });
+
+        // ==========================================
+        // 11. Bootstrap
+        // ==========================================
+        function bootstrap() {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                state.isDark = true;
+                document.documentElement.classList.add('dark');
+            }
+            populateCategorySelects();
+            resetExpenseForm();
+            resetInflowForm();
+            renderAll();
+            initFirebase();
+        }
+        bootstrap();
+    </script>
+</body>
+</html>
